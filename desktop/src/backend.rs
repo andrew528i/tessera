@@ -60,6 +60,9 @@ pub mod qobject {
         #[cxx_name = "secretsCleared"]
         fn secrets_cleared(self: Pin<&mut Backend>);
         #[qsignal]
+        #[cxx_name = "draftsForgotten"]
+        fn drafts_forgotten(self: Pin<&mut Backend>);
+        #[qsignal]
         #[cxx_name = "entriesReady"]
         fn entries_ready(self: Pin<&mut Backend>, entries: QString, groups: QString);
         #[qsignal]
@@ -979,6 +982,7 @@ impl Backend {
             Update::TargetContext { caption, class, desktop } => self.target_context_changed(text(&caption), text(&class), text(&desktop)),
             Update::ShowUnlock => self.unlock_shown(),
             Update::ClearSecrets => self.secrets_cleared(),
+            Update::ForgetDrafts => self.drafts_forgotten(),
             Update::Entries { entries, groups } => self.entries_ready(json(&Value::from(entries)), json(&Value::from(groups))),
             Update::Error(message) => self.error_shown(text(&crate::native::tr(&message))),
             Update::Status(message) => self.status_shown(text(&crate::native::tr(&message))),

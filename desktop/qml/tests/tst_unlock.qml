@@ -71,6 +71,47 @@ OverlayTestCase {
         compare(savedEntries.length, 1)
     }
 
+    function test_a_lock_leaves_nothing_of_one_space_to_the_next() {
+        root.selectGroup("Work")
+        root.selectTag("totp")
+        child("searchInput").text = "secret words"
+        root.showDuplicate("/Work/GitHub", "Secret Bank already exists")
+        root.showGroupDelete("Secret group", 3)
+        const dialogs = ["duplicateDialog", "groupDeleteDialog"].map(name => findChild(root, name))
+        tryVerify(() => dialogs.every(dialog => dialog.opened), 3000)
+        root.clearSecrets()
+        root.showUnlock()
+        tryVerify(() => dialogs.every(dialog => !dialog.visible), 3000, "no question of the old session stays over the unlock prompt")
+        compare(child("entryList").count, 0, "no entry stays in the locked window")
+        compare(root.allEntries, [])
+        root.setEntries([withChanges(entries[2], { "title": "Ordinary", "path": "/Ordinary", "group": "Work" })], ["Work"])
+        settle()
+        compare([child("searchInput").text, root.currentGroup, root.currentTag, root.duplicateMessage], ["", "", "", ""])
+        compare(root.currentEntry().path, "/Ordinary")
+    }
+
+    function test_a_draft_does_not_go_from_one_space_to_another() {
+        for (const start of [
+            () => { root.startAdd(); child("entryTitleField").text = "Secret draft"; child("entryPasswordField").text = "secret" },
+            () => { root.startEdit(entries[0]); loadEditor(entries[0], "secret", ""); child("entryTitleField").text = "Secret draft" },
+            () => { root.startAdd(); child("entryTitleField").text = "Secret draft"; child("entryPasswordField").text = "secret"; click(child("saveEntryButton")); savedEntries = [] }
+        ]) {
+            start()
+            root.clearSecrets()
+            root.forgetDraft()
+            root.showUnlock()
+            root.setEntries(entries, ["Personal", "Work"])
+            settle()
+            compare(root.view, "list")
+            verify(!root.editorDraftAvailable)
+            compare(root.status, "", "nothing says that something was dropped")
+            root.startAdd()
+            compare([child("entryTitleField").text, child("entryPasswordField").text], ["", ""])
+            compare(savedEntries, [], "nothing is saved by itself")
+            root.discardEditor()
+        }
+    }
+
     function test_escape_on_the_unlock_prompt_closes_and_never_saves_later() {
         root.startAdd()
         child("entryTitleField").text = "Draft"

@@ -47,6 +47,7 @@ pub enum Update {
     TargetContext { caption: String, class: String, desktop: String },
     ShowUnlock,
     ClearSecrets,
+    ForgetDrafts,
     Entries { entries: Vec<Value>, groups: Vec<String> },
     Error(String),
     Status(String),
@@ -274,6 +275,9 @@ pub struct Controller {
     editor_quick: Option<String>,
     pending_edit: Option<String>,
     captures: Vec<PendingCapture>,
+    hidden_opened: bool,
+    forgotten_before: u64,
+    forgotten_scan: Option<u64>,
     pending_totp: Option<PendingTotp>,
     offering_totp: bool,
     handing_over: bool,
@@ -396,6 +400,9 @@ impl Controller {
             editor_quick: None,
             pending_edit: None,
             captures: Vec::new(),
+            hidden_opened: false,
+            forgotten_before: 0,
+            forgotten_scan: None,
             pending_totp: None,
             offering_totp: false,
             handing_over: false,
@@ -702,6 +709,9 @@ impl Controller {
                         controller.last_activity = controller.clock.uptime();
                         controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
                         controller.status_generation += 1;
+                        if status.hidden {
+                            controller.ui(Update::ForgetDrafts);
+                        }
                         controller.status_loaded(status);
                         controller.request_entries(token);
                     }
@@ -916,6 +926,12 @@ impl Controller {
         self.captures.push(capture);
     }
 
+    fn keep_unsaved(&mut self, token: u64, uri: Zeroizing<String>) {
+        if token >= self.forgotten_before {
+            self.keep_capture(PendingCapture::loose(uri));
+        }
+    }
+
     fn capture_open(&self, capture: &PendingCapture) -> bool {
         match capture.editor.as_str() {
             "main" => self.editor_main.as_deref() == Some(capture.path.as_str()),
@@ -965,7 +981,7 @@ impl Controller {
             move |controller, result| {
                 if token != controller.session_generation {
                     controller.offering_totp = false;
-                    controller.keep_capture(PendingCapture::loose(uri));
+                    controller.keep_unsaved(token, uri);
                     return;
                 }
                 controller.offering_totp = false;
@@ -1052,7 +1068,7 @@ impl Controller {
             move |controller, saved| {
                 if token != controller.session_generation {
                     if saved.is_err() {
-                        controller.keep_capture(PendingCapture::loose(keep.uri));
+                        controller.keep_unsaved(token, keep.uri);
                     }
                     return;
                 }
@@ -2057,6 +2073,9 @@ impl Controller {
     fn status_loaded(&mut self, status: Status) {
         let changed = self.status.as_ref() != Some(&status);
         let changes = status.changes;
+        if status.unlocked {
+            self.hidden_opened = status.hidden;
+        }
         self.status = Some(status);
         if changed {
             self.ui(Update::StatusChanged);
@@ -3289,6 +3308,12 @@ impl Controller {
         if let Some(pending) = self.pending_totp.take() {
             self.keep_capture(PendingCapture::loose(pending.uri));
         }
+        let hidden = std::mem::take(&mut self.hidden_opened);
+        if hidden {
+            self.captures.clear();
+            self.forgotten_before = self.session_generation;
+            self.forgotten_scan = Some(self.editor_qr_generation);
+        }
         self.details_path.clear();
         self.details_refresh_pending = false;
         self.details_retry = false;
@@ -3310,6 +3335,9 @@ impl Controller {
         self.client.cancel();
         self.clear_clipboard();
         self.ui(Update::ClearSecrets);
+        if hidden {
+            self.ui(Update::ForgetDrafts);
+        }
         if show_unlock {
             self.ui(Update::ShowUnlock);
         } else {
@@ -3749,6 +3777,9 @@ impl Controller {
             "quick" => self.editor_quick.as_deref() == Some(path.as_str()),
             _ => false,
         };
+        if self.forgotten_scan == Some(token) {
+            return;
+        }
         match captured {
             Ok(raw) => {
                 let normalized = match self.normalize_capture(&raw) {
@@ -4174,6 +4205,7 @@ mod tests {
                     Update::TargetContext { caption, class, desktop } => format!("context {caption} {class} {desktop}"),
                     Update::ShowUnlock => "unlock".to_owned(),
                     Update::ClearSecrets => "clear secrets".to_owned(),
+                    Update::ForgetDrafts => "forget drafts".to_owned(),
                     Update::Entries { entries, .. } => format!("entries {}", entries.len()),
                     Update::Error(message) => format!("error {message}"),
                     Update::TypingFailed { message, offer_copy, secret, .. } => format!("typing failed {offer_copy} {secret} {message}"),
@@ -5732,6 +5764,72 @@ mod tests {
         assert_eq!(payload["uri"], uri.as_str());
         fixture.controller.reject_totp_offer();
         assert!(updates(&fixture.controller.take_effects()).iter().any(|update| update.contains("not saved")));
+    }
+
+    fn reopen(fixture: &mut Fixture, password: &str) -> Vec<String> {
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        fixture.controller.unlock(secret(password));
+        updates(&fixture.settle())
+    }
+
+    #[test]
+    fn a_code_scanned_in_a_hidden_space_is_never_offered_outside_it() {
+        let uri = "otpauth://totp/Secret%20Bank%3Ame?secret=JBSWY3DPEHPK3PXP&issuer=Secret%20Bank".to_owned();
+        for finished_after_the_lock in [false, true] {
+            let mut fixture = hidden_fixture();
+            fixture.controller.note_editor("quick".into(), true, String::new());
+            fixture.controller.capture_editor_totp("quick".into(), String::new(), "Secret Bank".into(), String::new());
+            fixture.controller.take_effects();
+            let token = fixture.controller.editor_qr_generation;
+            if !finished_after_the_lock {
+                fixture.controller.editor_totp_captured(token, Ok(uri.clone()));
+                fixture.settle();
+            }
+            fixture.controller.lock_session(true);
+            fixture.settle();
+            if finished_after_the_lock {
+                fixture.controller.editor_totp_captured(token, Ok(uri.clone()));
+                assert!(updates(&fixture.settle()).is_empty());
+            }
+            fixture.controller.unlock(secret(crate::testing::MASTER));
+            let shown = updates(&fixture.settle());
+            assert!(!fixture.controller.hidden_space());
+            assert!(!shown.iter().any(|update| update.contains("Bank") || update.contains("code")), "{shown:?}");
+        }
+        let mut fixture = hidden_fixture();
+        fixture.controller.offer_totp(Zeroizing::new(uri));
+        fixture.settle();
+        assert!(fixture.controller.pending_totp.is_some());
+        let shown = reopen(&mut fixture, crate::testing::MASTER);
+        assert!(!shown.iter().any(|update| update.contains("Bank")), "{shown:?}");
+    }
+
+    #[test]
+    fn drafts_are_forgotten_on_both_sides_of_a_hidden_space_and_kept_in_the_ordinary_one() {
+        let mut fixture = hidden_fixture();
+        fixture.controller.lock_session(true);
+        let locked = updates(&fixture.settle());
+        let at = |events: &[String], name: &str| events.iter().position(|event| event == name);
+        assert!(at(&locked, "clear secrets") < at(&locked, "forget drafts") && at(&locked, "forget drafts") < at(&locked, "unlock"), "{locked:?}");
+        fixture.controller.unlock(secret(crate::testing::MASTER));
+        assert!(at(&updates(&fixture.settle()), "forget drafts").is_none());
+        fixture.controller.lock_session(true);
+        assert!(at(&updates(&fixture.settle()), "forget drafts").is_none(), "a draft of the ordinary space outlives its lock");
+        fixture.controller.unlock(secret(HIDDEN));
+        let opened = updates(&fixture.settle());
+        let entries = opened.iter().position(|event| event.starts_with("entries "));
+        assert!(at(&opened, "forget drafts").is_some_and(|at| Some(at) < entries), "{opened:?}");
+    }
+
+    #[test]
+    fn a_hidden_space_locked_by_the_service_forgets_its_drafts_too() {
+        let mut fixture = hidden_fixture();
+        let deleted = fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": "delete-hidden-space", "password": HIDDEN })]);
+        assert!(deleted.get("ok").is_some(), "{deleted}");
+        fixture.controller.refresh_status();
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|event| event == "forget drafts"), "{events:?}");
     }
 
     #[test]

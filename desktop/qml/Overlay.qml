@@ -866,9 +866,37 @@ ApplicationWindow {
         editRequested(entryForm.originalPath)
     }
 
+    signal secretsForgotten()
+    function forgetDraft() {
+        entryForm.reset()
+        editorDraftAvailable = false
+        pendingEditorReload = false
+        pendingEditorSave = false
+        reloadAfterUnlock = false
+        resubmitAfterUnlock = false
+        editFromDetails = false
+        savingGeneratedId = ""
+        if (view === "editor") {
+            view = "list"
+        }
+        reportEditorState()
+    }
+
     function clearSecrets() {
         smsCode = null
         clearDetailsSecrets()
+        entryDetails.entry = ({})
+        duplicateMessage = ""
+        currentGroup = ""
+        currentTag = ""
+        openedEntryPath = ""
+        pendingEntryPath = ""
+        allEntries = []
+        search.text = ""
+        reloadModel()
+        rememberedEntryTime = 0
+        usedEntryTime = 0
+        secretsForgotten()
         generatedView.fresh = ""
         generatedView.setKept([])
         importExportView.reset()

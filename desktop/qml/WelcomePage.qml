@@ -304,6 +304,7 @@ Item {
                         label: qsTr("Master password")
                         secret: true
                         reservedLines: 2
+                        longestNote: [0, 2, 3, 4].map(score => welcomeRoot.strengthText(score)).reduce((longest, text) => text.length > longest.length ? text : longest)
                         issue: welcomeRoot.passwordIssue
                         note: rated ? welcomeRoot.strengthText(welcomeRoot.strength) : issue.length > 0 ? "" : qsTr("The master password needs at least 8 characters")
                         noteColor: !rated ? theme.placeholderText : welcomeRoot.strength >= 3 ? theme.synced : welcomeRoot.strength === 2 ? theme.warningText : theme.danger

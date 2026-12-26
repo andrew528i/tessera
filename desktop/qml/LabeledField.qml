@@ -12,6 +12,7 @@ ColumnLayout {
     property string note: ""
     property color noteColor: theme.placeholderText
     property int reservedLines: 0
+    property string longestNote: ""
     property string error: ""
     property string issue: ""
     property bool errorLine: true
@@ -83,6 +84,8 @@ ColumnLayout {
         readonly property string problem: labeledRoot.errorLine && labeledRoot.error.length > 0 ? labeledRoot.error : labeledRoot.issue
         live: labeledRoot.visible
         lines: labeledRoot.reservedLines
+        sample: labeledRoot.label
+        roomFor: labeledRoot.longestNote
         wanted: problem.length > 0 ? problem : labeledRoot.note
         color: problem.length > 0 ? theme.danger : labeledRoot.noteColor
         font.pixelSize: theme.fontSmall

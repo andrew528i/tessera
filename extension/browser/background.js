@@ -58,7 +58,9 @@ async function signIn(tabId) {
 async function remember(tabId, origin, login, partial) {
   await keep("coded", tabId, null);
   const entry = { id: login.id, username: login.username || null, totp: Boolean(login.totp), partial };
-  await keep("signin", tabId, { origin, entry, name: null, at: Date.now() });
+  const typed = entry.username ? null : await signIn(tabId);
+  const { name = null, opened = null } = typed?.origin === origin ? typed : {};
+  await keep("signin", tabId, { origin, entry, name, opened, at: Date.now() });
 }
 
 async function rememberName(tabId, origin, name, opened) {
@@ -309,7 +311,7 @@ async function judgeSubmission(message, sender) {
   }
   const record = typedName ? null : await signIn(tabId);
   const earlier = record && (await sameSite(origin, record.origin)) ? record : null;
-  const known = earlier?.entry && password ? earlier.entry.username : (earlier?.name ?? null);
+  const known = (earlier?.entry && password ? earlier.entry.username : null) ?? earlier?.name ?? null;
   const save = fresh && password
     ? { username: typedName || null, password: fresh, current: password, changing: true }
     : { username: typedName || known || null, password: fresh || password, signup: Boolean(fresh) };

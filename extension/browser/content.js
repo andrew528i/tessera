@@ -1108,8 +1108,9 @@
       if (field) {
         dismissed.add(field);
       }
+      const within = document.activeElement === host;
       closeMenu();
-      if (!message.filled) {
+      if (within && !message.filled) {
         (field ?? frame)?.focus();
       }
     }

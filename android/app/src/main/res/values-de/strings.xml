@@ -14,6 +14,7 @@
     <string name="edit_conflict">Der Eintrag wurde während der Bearbeitung geändert. Laden Sie es neu und versuchen Sie es erneut.</string>
     <string name="error_network">Die anderen Geräte sind nicht erreichbar. Alles bleibt auf dem Smartphone und wird synchronisiert, sobald die Geräte im selben Netzwerk sind.</string>
     <string name="error_corrupt">Die Tresordaten sind beschädigt</string>
+    <string name="error_storage">Die Daten konnten nicht gelesen oder gespeichert werden. Freien Speicherplatz auf dem Telefon prüfen und erneut versuchen.</string>
     <string name="error_no_peers">Die anderen Geräte sind gerade nicht in diesem Netzwerk. Alles bleibt auf dem Smartphone und wird synchronisiert, sobald die Geräte im selben Netzwerk sind.</string>
     <string name="error_new_biometric">Auf dem Smartphone wurden neue biometrische Daten hinzugefügt. Entsperren Sie einmal mit dem Master-Passwort.</string>
     <string name="error_broken_biometric_key">Das Smartphone hat den biometrischen Schlüssel verloren. Entsperren Sie einmal mit dem Master-Passwort, um ihn neu einzurichten.</string>
@@ -93,7 +94,7 @@
     <string name="core_import_passkey_broken">Das ist keine lesbare Passkey-Datei</string>
     <string name="core_import_changed">Die Datei hat sich seit dem Lesen geändert; lesen Sie sie erneut</string>
     <string name="core_import_not_conflict">Eintrag %1$s ist kein Konflikt</string>
-    <string name="core_import_bitwarden_restricted">Dieser Bitwarden-Export ist kontogeschützt und kann nur vom erstellen Bitwarden-Konto geöffnet werden. Exportieren Sie ihn erneut aus Bitwarden als unverschlüsseltes JSON oder als passwortgeschütztes JSON</string>
+    <string name="core_import_bitwarden_restricted">Dieser Bitwarden-Export ist kontogeschützt und kann nur von dem Bitwarden-Konto geöffnet werden, das ihn erstellt hat. Exportieren Sie ihn erneut aus Bitwarden als unverschlüsseltes JSON oder als passwortgeschütztes JSON</string>
     <string name="core_import_bitwarden_kdf">Die Bitwarden-KDF-Einstellungen in dieser Datei werden nicht unterstützt</string>
     <string name="core_entry_limit">Einträge dürfen höchstens 1 MiB groß sein</string>
     <string name="core_field_limit">Felder dürfen höchstens 64 KB groß sein</string>

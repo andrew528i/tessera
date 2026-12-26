@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Templates as Templates
 import QtQuick.Window
 import "Search.js" as Search
 import "Groups.js" as Groups
@@ -560,6 +561,8 @@ ApplicationWindow {
             list.positionViewAtIndex(list.currentIndex, ListView.Contain)
         }
     }
+
+    readonly property bool controlFocused: activeFocusItem instanceof Templates.AbstractButton || activeFocusItem instanceof TextInput || activeFocusItem instanceof TextEdit
 
     function detailsEnter() {
         if (entryDetails.entry.kind === "login") {
@@ -2692,10 +2695,10 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+D"; onActivated: window.detailsAction() }
     Shortcut { id: editShortcut; sequence: "Ctrl+E"; enabled: window.view === "details" || window.view === "list"; onActivated: window.view === "details" ? window.editDetails() : window.startEdit(window.currentEntry()) }
     Shortcut { id: openWindowShortcut; sequence: "Ctrl+Shift+O"; enabled: window.view === "details"; onActivated: window.openInMain() }
-    Shortcut { sequence: "Return"; enabled: window.view === "details" && !copyInsteadButton.activeFocus; onActivated: window.detailsEnter() }
-    Shortcut { sequence: "Enter"; enabled: window.view === "details" && !copyInsteadButton.activeFocus; onActivated: window.detailsEnter() }
-    Shortcut { sequence: "Return"; enabled: window.view === "groups" && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }
-    Shortcut { sequence: "Enter"; enabled: window.view === "groups" && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }
+    Shortcut { sequence: "Return"; enabled: window.view === "details" && !window.controlFocused; onActivated: window.detailsEnter() }
+    Shortcut { sequence: "Enter"; enabled: window.view === "details" && !window.controlFocused; onActivated: window.detailsEnter() }
+    Shortcut { sequence: "Return"; enabled: window.view === "groups" && !window.controlFocused && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }
+    Shortcut { sequence: "Enter"; enabled: window.view === "groups" && !window.controlFocused && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }
     Shortcut { sequence: "PgDown"; enabled: window.view === "details"; onActivated: entryDetails.scrollBy(1) }
     Shortcut { sequence: "PgUp"; enabled: window.view === "details"; onActivated: entryDetails.scrollBy(-1) }
     Shortcut { sequence: "PgDown"; enabled: window.view === "list"; onActivated: window.moveSelection(window.pageSize()) }
@@ -2719,8 +2722,8 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Shift+A"; enabled: window.view === "list"; onActivated: window.showActivity() }
     Shortcut { sequence: "Ctrl+R"; enabled: window.view === "generated"; onActivated: window.requestFreshPassword() }
     Shortcut { sequence: "Ctrl+S"; enabled: window.view === "generated"; onActivated: generatedView.save() }
-    Shortcut { sequence: "Return"; enabled: window.view === "generated" && !copyInsteadButton.activeFocus; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
-    Shortcut { sequence: "Enter"; enabled: window.view === "generated" && !copyInsteadButton.activeFocus; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
+    Shortcut { sequence: "Return"; enabled: window.view === "generated" && !window.controlFocused; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
+    Shortcut { sequence: "Enter"; enabled: window.view === "generated" && !window.controlFocused; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
     Shortcut { sequence: "Ctrl+H"; enabled: window.view === "generated"; onActivated: generatedView.revealed = !generatedView.revealed }
     Shortcut { id: historyShortcut; sequence: "Ctrl+H"; enabled: window.view === "details" && !window.unlockVisible; onActivated: window.showHistory() }
     Shortcut { sequence: "Up"; enabled: window.view === "generated"; onActivated: generatedView.moveSelection(-1) }

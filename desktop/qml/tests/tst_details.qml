@@ -316,6 +316,33 @@ OverlayTestCase {
         compare(item("passkeyExportPassword").text, "", "the password is not kept")
     }
 
+    function test_enter_presses_the_focused_control_and_types_nothing() {
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields().concat([
+            withChanges(field("passkey", "Passkey", "github.com  ·  octocat"), { "passkeyRow": true, "credential": "AAEC", "site": "github.com" }),
+            withChanges(field("passkey.actions", "", ""), { "passkeyDetail": true, "passkeyActions": true, "credential": "AAEC", "passkeyLabel": "", "site": "github.com", "added": "24 Dec 2026" })
+        ]), [], "", 0)
+        settle()
+        click(item("detailsPasskeyMore"))
+        tryVerify(() => item("detailsPasskeyName").visible)
+        item("detailsPasskeyName").clicked()
+        tryVerify(() => item("passkeyNameField").activeFocus)
+        item("passkeyNameField").text = "Laptop"
+        keyClick(Qt.Key_Return)
+        compare(selectedValues, [], "no password is typed into another window")
+        compare(passkeyNames, [["/Work/GitHub", "AAEC", "Laptop"]])
+        item("detailsHistoryButton").forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(selectedValues, [])
+        compare(root.view, "history")
+        keyClick(Qt.Key_Escape)
+        compare(root.view, "details")
+        settle()
+        child("entryDetails").forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(selectedValues, [["/Work/GitHub", "password", "type"]], "Enter still types the password when no control has the keyboard")
+    }
+
     function test_each_passkey_folds_on_its_own_and_is_named_or_removed_alone() {
         root.showDetails()
         root.setDetails("/Work/GitHub", githubFields().concat([

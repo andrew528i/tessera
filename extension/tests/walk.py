@@ -1,9 +1,11 @@
+import contextlib
 import functools
 import http.server
 import json
 import os
 import pathlib
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -46,6 +48,13 @@ class Fox(Firefox):
         time.sleep(seconds)
         self.m.call("WebDriver:CloseWindow")
         self.m.call("WebDriver:SwitchToWindow", handle=here, focus=True)
+
+    def background(self, script):
+        self.m.context("chrome")
+        try:
+            return self.m.run(f"const {{ extension }} = WebExtensionPolicy.getByID('tessera@panzer.dev'); const page = [...extension.views].find((view) => view.viewType === 'background').xulBrowser.contentWindow; return Cu.evalInSandbox({json.dumps(script)}, new Cu.Sandbox(page, {{ sandboxPrototype: page, wantXrays: false }}));")
+        finally:
+            self.m.context("content")
 
     def reload_extension(self):
         self.m.context("chrome")
@@ -146,6 +155,43 @@ class Walk:
     def pause_daemon(self, seconds):
         self.daemon.send_signal(signal.SIGSTOP)
         threading.Timer(seconds, lambda: self.daemon.send_signal(signal.SIGCONT)).start()
+
+    @contextlib.contextmanager
+    def between(self, meddle):
+        aside = self.socket + ".aside"
+        os.rename(self.socket, aside)
+        listener = socket.socket(socket.AF_UNIX)
+        listener.bind(self.socket)
+        listener.listen(16)
+
+        def serve(browser):
+            daemon = socket.socket(socket.AF_UNIX)
+            daemon.connect(aside)
+            with browser, daemon, browser.makefile("rb") as asked, daemon.makefile("rb") as answers:
+                for line in asked:
+                    op = json.loads(line)["op"]
+                    meddle(op, "asked")
+                    daemon.sendall(line)
+                    answer = answers.readline()
+                    if meddle(op, "answered") == "die":
+                        return
+                    browser.sendall(answer)
+
+        def accept():
+            while True:
+                try:
+                    browser, _ = listener.accept()
+                except OSError:
+                    return
+                threading.Thread(target=serve, args=(browser,), daemon=True).start()
+        threading.Thread(target=accept, daemon=True).start()
+        try:
+            yield
+        finally:
+            listener.shutdown(socket.SHUT_RDWR)
+            listener.close()
+            os.unlink(self.socket)
+            os.rename(aside, self.socket)
 
     def lock(self):
         self.desk.call({"op": "lock"})

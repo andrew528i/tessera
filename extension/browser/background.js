@@ -337,6 +337,11 @@ async function judgeHeld(tabId, wanted) {
   return null;
 }
 
+function differing(found, save) {
+  const username = save.username ?? "";
+  return { kind: save.signup && !username ? "either" : "update", entry: found.entry, title: found.title, username: found.username || username, save };
+}
+
 async function decide(tabId, origin, save, { known = null, answers = null } = {}) {
   const username = save.username ?? "";
   const checked = await askPatiently({ op: "save_check", origin, save });
@@ -353,7 +358,7 @@ async function decide(tabId, origin, save, { known = null, answers = null } = {}
     return;
   }
   if (found.entry && !found.same) {
-    await announce(tabId, origin, { kind: save.signup && !username ? "either" : "update", entry: found.entry, title: found.title, username: found.username || username, save }, answers);
+    await announce(tabId, origin, differing(found, save), answers);
   } else if (save.signup) {
     await withdraw(tabId, username);
     await store(tabId, origin, { kind: "save", username, save, id: answers });
@@ -364,18 +369,30 @@ async function decide(tabId, origin, save, { known = null, answers = null } = {}
   }
 }
 
+async function put(request) {
+  const reply = await ask(request);
+  const { unless_known: guarded, ...plain } = request;
+  return guarded && OLDER.has(reply.error) ? ask(plain) : reply;
+}
+
 async function store(tabId, origin, question, update) {
   const { save, username } = question;
-  const found = update || question.asNew ? null : (await ask({ op: "save_check", origin, save })).ok;
+  const checked = update || question.asNew ? {} : await ask({ op: "save_check", origin, save });
+  const found = checked.ok;
   if (found?.entry && found.same && (found.username || !username)) {
     await settleQuestion(tabId, question.id);
     return;
   }
   if (found?.entry && !found.same) {
-    await announce(tabId, origin, { kind: "update", entry: found.entry, title: found.title, username: found.username || username, save }, question.id);
+    await announce(tabId, origin, differing(found, save), question.id);
     return;
   }
-  const reply = await ask({ op: "save", origin, save, ...(update ? { update } : found?.entry ? {} : { as_new: true }) });
+  const how = update ? { update } : question.asNew ? { as_new: true } : found?.entry ? {} : { as_new: true, unless_known: true };
+  const reply = checked.error ? checked : await put({ op: "save", origin, save, ...how });
+  if (reply.error === "changed_meanwhile" && how.unless_known) {
+    await store(tabId, origin, question, update);
+    return;
+  }
   const say = (value) => announce(tabId, origin, value, question.id ?? null);
   if (reply.error === "locked") {
     await say({ kind: "locked", username, save, next: { question, update } });

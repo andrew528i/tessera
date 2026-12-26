@@ -170,7 +170,9 @@ impl Session {
             Request::PageUsed { token, id } => self.page("used", &token, |vault| page_used(vault, id)),
             Request::PageCode { token, id } => self.page("code", &token, |vault| page_code(vault, id)),
             Request::PageSaveCheck { token, origin, save } => self.page("save check", &token, |vault| page_save_check(vault, &origin, save)),
-            Request::PageSave { token, origin, save, update, as_new } => self.page("save", &token, |vault| page_save(vault, &origin, save, update, as_new)),
+            Request::PageSave { token, origin, save, update, as_new, unless_known } => {
+                self.page("save", &token, |vault| page_save(vault, &origin, save, update, as_new, unless_known))
+            }
             Request::PageUnsave { token, id } => self.page("unsave", &token, |vault| page_unsave(vault, id)),
             Request::PageRested { token, visit } => self.page_rested(&token, visit),
             Request::PageKeepGenerated { token, origin, password } => self.page("keep generated", &token, |vault| page_keep_generated(vault, &origin, &password)),
@@ -1132,8 +1134,17 @@ fn page_save_check(vault: &mut Vault, origin: &str, save: PageSaveInput) -> Repl
     })
 }
 
-fn page_save(vault: &mut Vault, origin: &str, save: PageSaveInput, update: Option<tessera_core::Id>, as_new: bool) -> Reply {
-    let request = page_save_request(origin, save, update, as_new)?;
+fn page_save(vault: &mut Vault, origin: &str, save: PageSaveInput, update: Option<tessera_core::Id>, as_new: bool, unless_known: bool) -> Reply {
+    let mut request = page_save_request(origin, save, update, as_new && !unless_known)?;
+    if unless_known {
+        match vault.match_save(&request)?.entry {
+            Some(id) if vault.item(id)?.value(field::PASSWORD) != Some(request.password.as_str()) => {
+                return Err(ApiError::new(ErrorCode::Conflict, "this login was saved meanwhile"));
+            }
+            Some(_) => {}
+            None => request.as_new = as_new,
+        }
+    }
     let outcome = vault.save_login(&request)?;
     let name = match outcome {
         save::SaveOutcome::Created { .. } => "created",

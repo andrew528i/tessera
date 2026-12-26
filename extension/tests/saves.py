@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import time
 
 from walk import FRESH, OTHER, SITE, Walk, options, wait
@@ -222,8 +223,52 @@ def main():
         wait("the fill", lambda: walk.value(inner("password")) or None)
         walk.check("and is filled", (walk.value(inner("username")), walk.value(inner("password"))) == (NAME, "saves-Boxed-1"))
 
+    def at_once():
+        walk.clear(FRESH)
+        question = json.dumps({"kind": "save", "username": NAME, "save": {"username": NAME, "password": "saves-Twice-1", "signup": False}})
+        b().background(f"Promise.all([900001, 900002, 900003].map((tab) => store(tab, '{FRESH}', {question}))), true")
+        time.sleep(4)
+        walk.check("the same login saved from three tabs at the same moment is stored once", len(walk.entries(FRESH)) == 1, walk.entries(FRESH))
+
+    def answer_lost():
+        walk.clear(FRESH)
+        seen = []
+
+        def meddle(op, when):
+            if when == "asked":
+                seen.append(op)
+            return "die" if (op, when) == ("page-save", "answered") else None
+        sign_in("button=submit", "saves-Lost-1")
+        walk.asked(english("saveAsk"))
+        with walk.between(meddle):
+            b().press_notice(english("saveLogin"))
+            time.sleep(11)
+            walk.check("a save whose answer got lost is sent once and never again by itself", seen.count("page-save") == 1 and len(walk.entries(FRESH)) == 1, (seen, walk.entries(FRESH)))
+            walk.check("the question stays and says so", walk.asked(english("editFailed"), 1), b().notice())
+        b().press_notice(english("saveLogin"))
+        time.sleep(3)
+        walk.check("Save pressed once more finds the login that is there", len(walk.entries(FRESH)) == 1, walk.entries(FRESH))
+
+    def overtaken():
+        walk.clear(FRESH)
+        other = []
+
+        def meddle(op, when):
+            if (op, when) == ("page-save", "asked") and not other:
+                other.append(walk.login("Overtaken", NAME, "saves-Other-1", FRESH))
+        sign_in("button=submit", "saves-Mine-2")
+        walk.asked(english("saveAsk"))
+        with walk.between(meddle):
+            b().press_notice(english("saveLogin"))
+            shown = walk.asked(update())
+        walk.check("a login that another tab saved in between with another password leads to a question", shown, b().notice())
+        walk.check("and is neither doubled nor replaced", [walk.stored(entry["id"]) for entry in walk.entries(FRESH)] == ["saves-Other-1"], walk.entries(FRESH))
+        if shown:
+            b().press_notice(english("updatePassword"))
+            walk.check("Update stores the new password", walk.asked(english("updatedTitle")) and walk.stored(other[0]) == "saves-Mine-2", walk.entries(FRESH))
+
     made = [("generated older", generated_older)] if walk.arguments.older else [("generated over existing", generated_over_existing), ("generated ignored", generated_ignored)]
-    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed), ("pieces", pieces), ("boxed", boxed)])
+    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed), ("pieces", pieces), ("boxed", boxed), ("at once", at_once), ("answer lost", answer_lost), ("overtaken", overtaken)])
 
 
 if __name__ == "__main__":

@@ -176,7 +176,7 @@ pub enum Request {
     PageUsed { token: Secret, id: Id },
     PageCode { token: Secret, id: Id },
     PageSaveCheck { token: Secret, origin: String, save: PageSaveInput },
-    PageSave { token: Secret, origin: String, save: PageSaveInput, #[serde(default)] update: Option<Id>, #[serde(default)] as_new: bool },
+    PageSave { token: Secret, origin: String, save: PageSaveInput, #[serde(default)] update: Option<Id>, #[serde(default)] as_new: bool, #[serde(default)] unless_known: bool },
     PageUnsave { token: Secret, id: Id },
     PageRested { token: Secret, visit: bool },
     PageKeepGenerated { token: Secret, origin: String, password: Secret },

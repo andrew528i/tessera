@@ -1578,7 +1578,10 @@ fn a_browser_page_saves_a_sign_up_and_only_asks_before_it_changes_a_login() {
     pair(&mut browser, &mut desk);
     let input = |username: Option<&str>, password: &str, signup: bool| PageSaveInput { username: username.map(str::to_owned), password: secret(password), signup, ..PageSaveInput::default() };
     let check = |client: &mut Client, origin: &str, save: PageSaveInput| client.call::<PageSaveMatch>(&Request::PageSaveCheck { token: secret(BROWSER), origin: origin.into(), save });
-    let save = |client: &mut Client, origin: &str, save: PageSaveInput, update| client.call::<PageSaved>(&Request::PageSave { token: secret(BROWSER), origin: origin.into(), save, update, as_new: false });
+    let save = |client: &mut Client, origin: &str, save: PageSaveInput, update| client.call::<PageSaved>(&Request::PageSave { token: secret(BROWSER), origin: origin.into(), save, update, as_new: false, unless_known: false });
+    let save_new = |client: &mut Client, save: PageSaveInput| {
+        client.call::<PageSaved>(&Request::PageSave { token: secret(BROWSER), origin: "https://github.com".into(), save, update: None, as_new: true, unless_known: true })
+    };
     let password_on = |client: &mut Client, origin: &str, id| client.call::<PageSecret>(&Request::PageFill { token: secret(BROWSER), origin: origin.into(), id }).unwrap().password.map(|value| value.to_string());
 
     assert_eq!(check(&mut browser, "https://github.com", input(Some("alex"), "first-Secret-1", true)).unwrap().entry, None, "a sign-up for a site Tessera does not know");
@@ -1588,6 +1591,10 @@ fn a_browser_page_saves_a_sign_up_and_only_asks_before_it_changes_a_login() {
 
     let same = check(&mut browser, "https://github.com", input(Some("alex"), "first-Secret-1", false)).unwrap();
     assert_eq!((same.entry, same.same, same.username.as_deref()), (Some(saved.id), true, Some("alex")), "the same login and password need nothing");
+    let again = save_new(&mut browser, input(Some("alex"), "first-Secret-1", false)).unwrap();
+    assert_eq!((again.id, again.outcome.as_str()), (saved.id, "unchanged"), "the login another tab has just saved is not saved twice");
+    assert_eq!(save_new(&mut browser, input(Some("alex"), "second-Secret-2", false)).unwrap_err().code, ErrorCode::Conflict, "a login that arrived meanwhile with another password is neither doubled nor replaced");
+    assert_eq!(password_on(&mut browser, "https://github.com", saved.id).as_deref(), Some("first-Secret-1"));
     let changed = check(&mut browser, "https://github.com", input(Some("alex"), "second-Secret-2", false)).unwrap();
     assert_eq!((changed.entry, changed.same), (Some(saved.id), false));
     assert_eq!(password_on(&mut browser, "https://github.com", saved.id).as_deref(), Some("first-Secret-1"), "checking never changes the login");
@@ -1597,6 +1604,7 @@ fn a_browser_page_saves_a_sign_up_and_only_asks_before_it_changes_a_login() {
     let item: ItemView = desk.call(&Request::Item { id: saved.id }).unwrap();
     assert!(item.history > 0, "the old password stays in History");
     assert_eq!(check(&mut browser, "https://github.com", input(Some("sam"), "third-Secret-3", false)).unwrap().entry, None, "another account of the same site is a new login");
+    assert_eq!(save_new(&mut browser, input(Some("sam"), "third-Secret-3", false)).unwrap().outcome, "created");
 
     let editable: PageEditView = browser.call(&Request::PageEditable { token: secret(BROWSER), id: saved.id }).unwrap();
     assert_eq!((editable.username.as_str(), editable.password.as_str(), editable.website.as_str()), ("alex", "second-Secret-2", "https://github.com"));
@@ -1664,7 +1672,7 @@ fn a_browser_page_never_sees_a_hidden_space() {
     assert_eq!(logins(&mut browser).unwrap_err().code, ErrorCode::Locked, "an open hidden space looks like a locked vault to the browser");
     assert_eq!(fill(&mut browser, hidden).unwrap_err().code, ErrorCode::Locked);
     let typed = PageSaveInput { username: Some("me@example.com".into()), password: secret("typed-Secret-1"), signup: true, ..PageSaveInput::default() };
-    let saving = Request::PageSave { token: secret(BROWSER), origin: "https://mail.example.com".into(), save: typed, update: None, as_new: false };
+    let saving = Request::PageSave { token: secret(BROWSER), origin: "https://mail.example.com".into(), save: typed, update: None, as_new: false, unless_known: false };
     assert_eq!(browser.call::<PageSaved>(&saving).unwrap_err().code, ErrorCode::Locked, "nothing is saved into an open hidden space");
 
     let mut other = daemon.client();

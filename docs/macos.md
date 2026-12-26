@@ -5,7 +5,7 @@ Tessera Desktop needs macOS 13 or newer, on Apple silicon or Intel. Download the
 ## Install
 
 1. Open the disk image and drag Tessera to Applications.
-2. The first time, macOS says it cannot check Tessera for malware, because the build is not signed with an Apple certificate. Press Done, open System Settings, Privacy & Security, scroll down and press Open Anyway next to Tessera.
+2. Open it from Applications, not from the disk image: browsers can reach only an installed copy. The first time, macOS says “Tessera” Not Opened, because the build is not signed with an Apple certificate. Press Done, not Move to Trash. Then open System Settings, Privacy & Security, scroll down to the line about Tessera, press Open Anyway and confirm.
 
 Tessera lives in the menu bar. It shows a Dock icon only while its main window is open.
 

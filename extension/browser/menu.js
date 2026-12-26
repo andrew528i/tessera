@@ -353,7 +353,9 @@ addEventListener("message", (event) => {
   if (message.op === "menu-filter" && typeof message.text === "string") {
     filter(message.text);
   } else if (message.op === "menu-refresh") {
-    load();
+    if (!steady()) {
+      load();
+    }
   } else if (message.op !== "menu-key") {
     return;
   } else if (message.key === "ArrowDown" || message.key === "ArrowUp") {

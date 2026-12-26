@@ -4335,6 +4335,10 @@
         <source>Try again</source>
         <translation>Riprova</translation>
     </message>
+    <message>
+        <source>Link copied. Use it before %1, then it is cleared from the clipboard.</source>
+        <translation>Link copiato. Usalo prima delle %1, poi viene cancellato dagli appunti.</translation>
+    </message>
 </context>
 <context>
     <name>MarkdownLinkDialog</name>
@@ -8145,6 +8149,22 @@
     <message>
         <source>The website could not be opened. Check that a browser is installed.</source>
         <translation>Impossibile aprire il sito web. Controlla che sia installato un browser.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the system settings, or enter the setup key from the website.</source>
+        <translation>A Tessera non è stato permesso di leggere lo schermo. Consenti gli screenshot per Tessera nelle impostazioni di sistema o inserisci la chiave di configurazione del sito web.</translation>
+    </message>
+    <message>
+        <source>No QR code was found in the selected area.</source>
+        <translation>Nessun codice QR trovato nell&apos;area selezionata.</translation>
+    </message>
+    <message>
+        <source>No QR code was found. Put the code where it can be seen on the screen, then scan again.</source>
+        <translation>Nessun codice QR trovato. Metti il codice dove si vede sullo schermo, poi scansiona di nuovo.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the KDE System Settings under Application Permissions, or enter the setup key from the website.</source>
+        <translation>A Tessera non è stato permesso di leggere lo schermo. Consenti gli screenshot per Tessera nelle Impostazioni di sistema di KDE, in «Permessi delle applicazioni», o inserisci la chiave di configurazione del sito web.</translation>
     </message>
 </context>
 <context>

@@ -260,6 +260,7 @@ QtObject {
     }
     function undo() { record("undo") }
     property var copyHook: null
+    function copyLink(link, message, validUntil) { record("copyLink", [link, message, validUntil]) }
     function copyValue(value, message, validUntil, sensitive) {
         record("copyValue", [value, message])
         if (copyHook) {

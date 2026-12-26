@@ -290,7 +290,7 @@ AppDialog {
                         iconName: "copy"
                         text: confirmed ? qsTr("Copied") : qsTr("Copy link")
                         onClicked: {
-                            main.api.copyValue(main.invite.link, qsTr("Copied"), 0, true)
+                            main.copyPairingLink(main.invite.link, main.invite.expires)
                             confirm()
                         }
                     }

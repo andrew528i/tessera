@@ -4339,6 +4339,10 @@
         <source>Try again</source>
         <translation>Spróbuj ponownie</translation>
     </message>
+    <message>
+        <source>Link copied. Use it before %1, then it is cleared from the clipboard.</source>
+        <translation>Skopiowano link. Użyj go przed %1, potem zostanie usunięty ze schowka.</translation>
+    </message>
 </context>
 <context>
     <name>MarkdownLinkDialog</name>
@@ -8151,6 +8155,22 @@
     <message>
         <source>The website could not be opened. Check that a browser is installed.</source>
         <translation>Nie udało się otworzyć strony. Sprawdź, czy jest zainstalowana przeglądarka.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the system settings, or enter the setup key from the website.</source>
+        <translation>Tessera nie otrzymała zgody na odczyt ekranu. Zezwól Tessera na zrzuty ekranu w ustawieniach systemu albo wpisz klucz konfiguracji ze strony.</translation>
+    </message>
+    <message>
+        <source>No QR code was found in the selected area.</source>
+        <translation>W zaznaczonym obszarze nie znaleziono kodu QR.</translation>
+    </message>
+    <message>
+        <source>No QR code was found. Put the code where it can be seen on the screen, then scan again.</source>
+        <translation>Nie znaleziono kodu QR. Umieść kod tak, aby był widoczny na ekranie, i zeskanuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the KDE System Settings under Application Permissions, or enter the setup key from the website.</source>
+        <translation>Tessera nie otrzymała zgody na odczyt ekranu. Zezwól Tessera na zrzuty ekranu w Ustawieniach systemowych KDE w sekcji „Uprawnienia aplikacji” albo wpisz klucz konfiguracji ze strony.</translation>
     </message>
 </context>
 <context>

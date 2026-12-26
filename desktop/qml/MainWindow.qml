@@ -1718,6 +1718,12 @@ Window {
 
 
 
+    function copyPairingLink(link, expires) {
+        const until = Math.min(expires, Date.now() + 300000)
+        const time = new Date(until).toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
+        api.copyLink(link, qsTr("Link copied. Use it before %1, then it is cleared from the clipboard.").arg(time), until / 1000)
+    }
+
     function copy(text, label) {
         api.copyValue(text, label || qsTr("Copied"), Date.now() / 1000 + 15, true)
         showMessage(label || qsTr("Copied"), false)

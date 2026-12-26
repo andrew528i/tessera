@@ -4335,6 +4335,10 @@
         <source>Try again</source>
         <translation>Erneut versuchen</translation>
     </message>
+    <message>
+        <source>Link copied. Use it before %1, then it is cleared from the clipboard.</source>
+        <translation>Link kopiert. Verwenden Sie ihn vor %1, danach wird er aus der Zwischenablage gelöscht.</translation>
+    </message>
 </context>
 <context>
     <name>MarkdownLinkDialog</name>
@@ -8145,6 +8149,22 @@
     <message>
         <source>The website could not be opened. Check that a browser is installed.</source>
         <translation>Die Website konnte nicht geöffnet werden. Prüfen Sie, ob ein Browser installiert ist.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the system settings, or enter the setup key from the website.</source>
+        <translation>Tessera durfte den Bildschirm nicht lesen. Erlauben Sie Tessera Bildschirmfotos in den Systemeinstellungen oder geben Sie den Einrichtungsschlüssel von der Website ein.</translation>
+    </message>
+    <message>
+        <source>No QR code was found in the selected area.</source>
+        <translation>Im ausgewählten Bereich wurde kein QR-Code gefunden.</translation>
+    </message>
+    <message>
+        <source>No QR code was found. Put the code where it can be seen on the screen, then scan again.</source>
+        <translation>Kein QR-Code gefunden. Legen Sie den Code so, dass er auf dem Bildschirm zu sehen ist, und scannen Sie erneut.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the KDE System Settings under Application Permissions, or enter the setup key from the website.</source>
+        <translation>Tessera durfte den Bildschirm nicht lesen. Erlauben Sie Tessera Bildschirmfotos in den KDE-Systemeinstellungen unter „Anwendungsberechtigungen“ oder geben Sie den Einrichtungsschlüssel von der Website ein.</translation>
     </message>
 </context>
 <context>

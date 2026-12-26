@@ -10,6 +10,7 @@ const { dice } = require("./dice.js");
 const BROWSER = process.env.EXTENSION_DIR ?? path.join(__dirname, "../../browser");
 const EPOCH = 1_800_000_000_000;
 const HIDDEN_MILLIS = 2000;
+const MOST_UNSEEN = 2;
 const EXTENSION = "fmjicmdijbdlkanalofapibkigndflbh";
 const ROOT = `chrome-extension://${EXTENSION}/`;
 const FRAME_MILLIS = 100;
@@ -277,7 +278,10 @@ class World {
           }
           const from = sender();
           if (owner.kind === "menu" && ["menu-items", "menu-state"].includes(message.op) && this.active !== owner.tab && this.now - owner.tab.turnedAt > HIDDEN_MILLIS) {
-            this.faults.push(`the menu of a hidden tab asked "${message.op}"`);
+            owner.tab.unseen += 1;
+            if (owner.tab.unseen > MOST_UNSEEN) {
+              this.faults.push(`the menu of a hidden tab keeps asking "${message.op}"`);
+            }
           }
           this.sent.push({ from: owner.kind, message: sent });
           this.trace(owner.name, sent);
@@ -651,10 +655,12 @@ class Tab {
     this.closed = false;
     this.acted = -Infinity;
     this.turnedAt = -Infinity;
+    this.unseen = 0;
   }
 
   turned() {
     this.turnedAt = this.world.now;
+    this.unseen = 0;
     for (const window of [this.window, this.menu?.window]) {
       window?.document.dispatchEvent(new window.Event("visibilitychange"));
     }

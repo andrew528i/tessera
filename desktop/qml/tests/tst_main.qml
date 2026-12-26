@@ -2051,6 +2051,7 @@ TestCase {
         verify(scroller.height <= 2 * 32 + 6 + 0.5, "the group picker uses at most two rows: " + scroller.height)
         const bar = Array.from(scroller.parent.children).find(child => child.thickness !== undefined)
         verify(bar && bar.visible && bar.height === scroller.height, "a scrollbar shows that there are more groups")
+        verify(bar.x + bar.width <= scroller.parent.width, "and stands inside the card, not on its edge")
         tryVerify(() => scroller.contentY > 0, 2000, "the selected group scrolls into view")
         const selected = named("groupChoice:Group 13")
         const top = selected.mapToItem(scroller, 0, 0).y

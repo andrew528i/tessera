@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use zeroize::Zeroize;
 
-use crate::form::Field;
+use crate::form::{Field, FieldKind};
 use crate::format::{Expiry, ExpiryLayout};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,7 +80,7 @@ static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
 });
 static BANK_CARD: LazyLock<Regex> = LazyLock::new(|| pattern(r"(credit|debit|bank|payment|visa|mastercard).{0,12}card|kreditkarte|carte (bancaire|de cr[eé]dit)|tarjeta de (cr[eé]dito|d[eé]bito)|cart[aã]o de (cr[eé]dito|d[eé]bito)|carta di (credito|debito)|karty (kredytowej|płatniczej)|банковск|クレジットカード"));
 static OTHER_CARD: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"gift|voucher|coupon|loyalty|reward|bonus|member|club|library|discount|store.?credit|sim.?card|id.?card|insurance|geschenk|gutschein|kundenkarte|cadeau|fid[eé]lit[eé]|regalo|fidelidad|fedelt[aà]|presente|podarunk|lojalno|подароч|бонус|скидочн|читательск|полис|ギフト|ポイント")
+    pattern(r"gift|voucher|coupon|loyalty|reward|bonus|member|club|library|discount|store.?credit|sim.?card|id.?card|insurance|geschenk|gutschein|kundenkarte|cadeau|fid[eé]lit[eé]|regalo|fidelidad|fedelt[aà]|presente|podarunk|lojalno|подароч|бонус|скидочн|читательск|полис|ギフト|ポイント|recipient|payee|b[eé]n[eé]fici|empfänger|destinat|odbiorc|получател|受取")
 });
 static HOLDER: LazyLock<Regex> = LazyLock::new(|| {
     pattern(r"card.?holder|holder.?name|name.?on.?(the.?)?card|(?:^|[^a-z])cc.?name(?:[^a-z]|$)|karteninhaber|titular de (la )?tarjeta|titular do cart[aã]o|titulaire de (la )?carte|titolare (della )?carta|posiadacz karty|владел[еь]ц карты|имя (на|владельца) карты|カード名義")
@@ -255,7 +255,7 @@ fn shipping(tokens: &[String], words: &str, section: Option<Section>) -> bool {
 
 fn lone_number(field: &Field) -> bool {
     let words = field.words();
-    let digits = matches!(field.html_type().as_str(), "tel" | "number") || matches!(field.inputmode.as_str(), "numeric" | "tel" | "decimal") || (16..=24).contains(&field.max_length);
+    let digits = matches!(field.kind, FieldKind::Number | FieldKind::Phone) || matches!(field.html_type().as_str(), "tel" | "number") || matches!(field.inputmode.as_str(), "numeric" | "tel" | "decimal") || (16..=24).contains(&field.max_length);
     !OTHER_CARD.is_match(&words) && (digits || BANK_CARD.is_match(&words))
 }
 
@@ -596,7 +596,6 @@ pub fn option(part: Part, choices: &[Choice], card: &Card) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::form::FieldKind;
 
     fn field(html_type: &str, name: &str, label: &str, autocomplete: &str) -> Field {
         Field {
@@ -681,6 +680,18 @@ mod tests {
         }
         assert_eq!(classify(&[field("text", "", "Card number", "")], &[]), [None], "nothing says these are digits of a bank card");
         assert_eq!(classify(&[field("tel", "phone", "Phone", "tel")], &[]), [None]);
+    }
+
+    #[test]
+    fn a_card_number_alone_is_read_in_apps_too() {
+        let native = |hint: &str, kind: FieldKind| Field { hint: Some(hint.into()), kind, visible: true, max_length: -1, ..Field::default() };
+        assert_eq!(classify(&[native("Card number", FieldKind::Number)], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[native("Номер карты", FieldKind::Phone)], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[native("Debit card number", FieldKind::Text)], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[native("Card number", FieldKind::Text)], &[]), [None]);
+        for other in ["Loyalty card number", "Recipient's card number", "Номер карты получателя", "Kartennummer des Empfängers"] {
+            assert_eq!(classify(&[native(other, FieldKind::Number)], &[]), [None], "{other}");
+        }
     }
 
     #[test]

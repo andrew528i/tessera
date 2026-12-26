@@ -2815,12 +2815,13 @@ impl Tessera {
         }
         check_password(password)?;
         let name = device_name(name)?;
-        let mut vault = Vault::create_with_hidden(&self.replica, password.as_bytes(), hidden, kdf)?;
-        let statement = vault.sign_claim(Claim::Add { fingerprint: self.fingerprint(), name, kind: DeviceKind::Mobile })?;
-        vault.add_statements(&[statement])?;
+        let vault = Vault::create_with_hidden(&self.replica, password.as_bytes(), hidden, kdf)?;
         *lock(&self.hidden_last) = None;
         *lock(&self.vault) = Some(vault);
-        self.publish_profile()
+        self.sign(Claim::Add { fingerprint: self.fingerprint(), name, kind: DeviceKind::Mobile }).and_then(|()| self.publish_profile()).inspect_err(|_| {
+            *lock(&self.vault) = None;
+            Vault::discard(&self.replica);
+        })
     }
 
     fn export(&self, password: &str, kdf: KdfParams) -> Outcome<Vec<u8>> {
@@ -3972,6 +3973,74 @@ mod tests {
         let mut titles: Vec<String> = busy.entries().unwrap().into_iter().map(|entry| entry.title).collect();
         titles.sort();
         assert_eq!(titles, ["Recovery codes", "Shopping"]);
+    }
+
+    #[test]
+    fn a_vault_that_cannot_be_finished_leaves_the_phone_ready_to_try_again() {
+        let kdf = || KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        for written in 0..3 {
+            let directory = tempfile::TempDir::new().unwrap();
+            let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+            assert!(!tessera.is_set_up().unwrap());
+            rusqlite::Connection::open(&tessera.replica)
+                .unwrap()
+                .execute_batch(&format!(
+                    "CREATE TRIGGER full BEFORE INSERT ON statements WHEN (SELECT count(*) FROM statements) = {written} BEGIN SELECT RAISE(ABORT, 'the disk is full'); END;"
+                ))
+                .unwrap();
+            assert!(tessera.found("correct horse battery", "Pixel", kdf()).is_err(), "{written}");
+            assert!(!tessera.is_unlocked() && !tessera.is_set_up().unwrap(), "nothing half made is left after {written} statements");
+            tessera.found("correct horse battery", "Pixel", kdf()).unwrap();
+            assert_eq!(tessera.peers().unwrap().len(), 1);
+        }
+    }
+
+    #[test]
+    fn a_large_import_made_on_another_device_is_read_and_undone_whole() {
+        let kdf = || KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let folder = |directory: &tempfile::TempDir| Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let (one, two) = (tempfile::TempDir::new().unwrap(), tempfile::TempDir::new().unwrap());
+        let (first, second) = (folder(&one), folder(&two));
+        first.found("correct horse battery", "Laptop", kdf()).unwrap();
+        let mut csv = "name,url,username,password,note\r\n".to_owned();
+        for index in 0..2500 {
+            csv.push_str(&format!("Site {index},https://site{index}.example,user{index},pass-{index},\"first\r\nsecond\"\r\n"));
+        }
+        let imported = first.import_file(ImportFormat::ChromeCsv, csv.into_bytes(), None, None, Placement::Group, Some("Chrome".into()), ImportChoices::default()).unwrap();
+        assert_eq!(imported.added, 2500);
+        let address = first.serve("127.0.0.1".into()).unwrap();
+        let link = first.invite(Some("Pixel".into())).unwrap().link;
+        second.pair(link, "Pixel".into(), Some(address)).unwrap();
+        first.stop_serving();
+        second.unlock("correct horse battery".into()).unwrap();
+        let journal = second.activity().unwrap();
+        assert_eq!((journal[0].device.as_str(), journal[0].entries.len()), ("Laptop", 2500));
+        let entry = second.entries().unwrap()[0].id.clone();
+        let notes = second.item(entry).unwrap().fields.into_iter().find(|field| field.name == field::NOTES).unwrap();
+        assert_eq!(notes.value, "first\nsecond", "line breaks of Windows are read as line breaks");
+        assert_eq!(second.undo_preview_import(imported.activity.clone()).unwrap().entries, 2500);
+        assert_eq!(second.undo_import(imported.activity).unwrap(), 2500);
+        assert!(second.entries().unwrap().is_empty() && second.groups().unwrap().is_empty());
+    }
+
+    #[test]
+    fn two_devices_of_one_name_are_told_apart_and_still_asked_about() {
+        let kdf = || KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let folder = |directory: &tempfile::TempDir| Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let directories = [(); 3].map(|()| tempfile::TempDir::new().unwrap());
+        let [first, second, third] = [0, 1, 2].map(|index| folder(&directories[index]));
+        first.found("correct horse battery", "Pixel", kdf()).unwrap();
+        let address = first.serve("127.0.0.1".into()).unwrap();
+        for phone in [&second, &third] {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            phone.pair(first.invite(Some("Galaxy".into())).unwrap().link, "Galaxy".into(), Some(address.clone())).unwrap();
+        }
+        first.stop_serving();
+        let peers = first.peers().unwrap();
+        let of = |phone: &Tessera| peers.iter().find(|peer| peer.fingerprint == phone.fingerprint()).unwrap();
+        assert_eq!([of(&second), of(&third)].map(|peer| peer.name.as_str()), ["Galaxy", "Galaxy 2"]);
+        assert_eq!(of(&third).twin, Some(second.fingerprint()), "the question whether it is the same device compares the names that were given");
+        assert_eq!(of(&second).twin, None);
     }
 
     #[test]

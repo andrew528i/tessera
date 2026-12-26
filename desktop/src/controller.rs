@@ -2160,7 +2160,7 @@ impl Controller {
                 (shortcuts::Backend::Manual, _) => ("manual", "", false),
                 (shortcuts::Backend::System, _) | (shortcuts::Backend::Portal, "granted" | "requested") => ("pending", "", true),
                 (shortcuts::Backend::Portal, "unasked") if self.settings.shortcut_managed => ("pending", "", true),
-                (shortcuts::Backend::Portal, "unasked") => ("off", "", false),
+                (shortcuts::Backend::Portal, "unasked") => ("off", "unasked", false),
                 (shortcuts::Backend::Portal, "declined") => ("off", shortcuts::Reason::Declined.code(), false),
                 (shortcuts::Backend::Portal, _) => ("off", shortcuts::Reason::NotAnswered.code(), false),
             }
@@ -2229,6 +2229,7 @@ impl Controller {
             }
         };
         self.settings.shortcut = shortcut;
+        self.settings.shortcut_chosen = true;
         self.rebind_shortcut();
     }
 
@@ -5188,9 +5189,10 @@ mod tests {
         let status = |controller: &mut Controller, status| controller.shortcut_changed(controller.shortcut_generation, status);
         let mut controller = started("unasked");
         assert_eq!(bound(&controller.take_effects()), [None], "a first start never opens the desktop's shortcut dialog by itself");
-        assert_eq!(controller.shortcut_state, "off");
+        assert_eq!((controller.shortcut_state.as_str(), controller.shortcut_reason.as_str()), ("off", "unasked"), "nothing has failed before anybody asked");
         controller.set_shortcut(settings::DEFAULT_SHORTCUT.into());
         assert_eq!(bound(&controller.take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())], "the dialog opens once the person chooses the shortcut");
+        assert!(controller.settings.shortcut_chosen);
         assert_eq!((controller.shortcut_state.as_str(), controller.settings.shortcut_consent.as_str()), ("pending", "asked"));
         controller.apply_shortcut();
         assert!(bound(&controller.take_effects()).is_empty(), "no second dialog while the first waits");

@@ -5882,6 +5882,18 @@
         <source>Show icon in the menu bar</source>
         <translation>Symbol in der Menüleiste zeigen</translation>
     </message>
+    <message>
+        <source>%1 is not turned on yet</source>
+        <translation>%1 ist noch nicht eingeschaltet</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>Einschalten</translation>
+    </message>
+    <message>
+        <source>This desktop keeps the Super key for its menu, so the shortcut may not open Tessera. Choose one without Super.</source>
+        <translation>Diese Arbeitsumgebung nutzt die Super-Taste für ihr Menü, daher öffnet das Kürzel Tessera möglicherweise nicht. Wählen Sie eines ohne Super.</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>

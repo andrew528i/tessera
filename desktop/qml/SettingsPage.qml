@@ -29,6 +29,8 @@ Item {
             return qsTr("Bind %1 in your desktop settings").arg(shortcut)
         case "off":
             switch (main.settings.shortcutReason) {
+            case "unasked":
+                return qsTr("%1 is not turned on yet").arg(shortcut)
             case "declined":
                 return qsTr("%1 is off: the permission was declined").arg(shortcut)
             case "conflict":
@@ -292,6 +294,18 @@ Item {
                         onClicked: main.recordingShortcut = false
                     }
                 }
+                Label {
+                    objectName: "shortcutSuperHeld"
+                    visible: main.settings.shortcutLosesSuper === true && !main.recordingShortcut
+                    Layout.fillWidth: true
+                    Layout.leftMargin: theme.spaceXl
+                    Layout.rightMargin: theme.spaceXl
+                    Layout.bottomMargin: theme.rowPaddingV
+                    wrapMode: Text.WordWrap
+                    text: qsTr("This desktop keeps the Super key for its menu, so the shortcut may not open Tessera. Choose one without Super.")
+                    color: theme.warningText
+                    font.pixelSize: theme.fontSmall
+                }
                 Item {
                     id: shortcutRecorder
                     objectName: "shortcutRecorder"
@@ -319,7 +333,7 @@ Item {
                         objectName: "shortcutRetry"
                         visible: shortcutActions.retry
                         compact: true
-                        text: qsTr("Try again")
+                        text: main.settings.shortcutReason === "unasked" ? qsTr("Turn on") : qsTr("Try again")
                         onClicked: main.api.setShortcut(main.settings.shortcut)
                     }
                     OverlayButton {

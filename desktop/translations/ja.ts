@@ -5877,6 +5877,18 @@
         <source>Show icon in the menu bar</source>
         <translation>メニューバーにアイコンを表示</translation>
     </message>
+    <message>
+        <source>%1 is not turned on yet</source>
+        <translation>%1 はまだオンになっていません</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>オンにする</translation>
+    </message>
+    <message>
+        <source>This desktop keeps the Super key for its menu, so the shortcut may not open Tessera. Choose one without Super.</source>
+        <translation>このデスクトップは Super キーをメニューに使うため、このショートカットでは Tessera が開かないことがあります。Super を含まないものを選んでください。</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>

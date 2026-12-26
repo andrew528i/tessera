@@ -1455,7 +1455,8 @@ impl qobject::Backend {
         let capabilities = crate::platform::shortcut::capabilities();
         let value = serde_json::json!({
             "shortcut": settings.shortcut,
-            "shortcutDefault": crate::settings::DEFAULT_SHORTCUT,
+            "shortcutDefault": platform::default_shortcut(),
+            "shortcutLosesSuper": platform::super_is_held() && settings.shortcut.starts_with("Super+"),
             "shortcutManaged": settings.shortcut_managed,
             "shortcutBackend": match capabilities.backend {
                 crate::platform::shortcut::Backend::Portal => "portal",

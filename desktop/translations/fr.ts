@@ -5882,6 +5882,18 @@
         <source>Show icon in the menu bar</source>
         <translation>Afficher l’icône dans la barre des menus</translation>
     </message>
+    <message>
+        <source>%1 is not turned on yet</source>
+        <translation>%1 n&apos;est pas encore activé</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>Activer</translation>
+    </message>
+    <message>
+        <source>This desktop keeps the Super key for its menu, so the shortcut may not open Tessera. Choose one without Super.</source>
+        <translation>Ce bureau réserve la touche Super à son menu, ce raccourci risque donc de ne pas ouvrir Tessera. Choisissez-en un sans Super.</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>

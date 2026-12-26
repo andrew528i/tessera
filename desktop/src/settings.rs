@@ -22,6 +22,7 @@ const MANAGED_FILE: &str = "managed.ini";
 pub struct Settings {
     pub shortcut: String,
     pub shortcut_managed: bool,
+    pub shortcut_chosen: bool,
     pub shortcut_consent: String,
     pub autostart: bool,
     pub autostart_managed: bool,
@@ -43,8 +44,9 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            shortcut: DEFAULT_SHORTCUT.to_owned(),
+            shortcut: crate::platform::default_shortcut().to_owned(),
             shortcut_managed: false,
+            shortcut_chosen: false,
             shortcut_consent: "unasked".to_owned(),
             autostart: false,
             autostart_managed: false,
@@ -145,6 +147,10 @@ fn choice(value: Option<u32>, choices: &[u32], fallback: u32) -> u32 {
     }
 }
 
+fn kept(shortcut: String, chosen: bool, default: &str) -> String {
+    if !chosen && shortcut == DEFAULT_SHORTCUT { default.to_owned() } else { shortcut }
+}
+
 pub fn load(directory: &Path) -> Settings {
     let stored = read(&settings_path(directory));
     let managed = read(&managed_path(directory));
@@ -153,10 +159,11 @@ pub fn load(directory: &Path) -> Settings {
     let shortcut_managed = managed_shortcut.is_some();
     let older_release = stored.get("general", "shortcut-consent").is_none();
     let spelled = |value: &str| crate::platform::shortcut::normalize(value).unwrap_or_else(|| value.to_owned());
+    let shortcut_chosen = stored.flag("general", "shortcut-chosen").unwrap_or(false);
     let shortcut = match (managed_shortcut, stored.get("general", "shortcut").map(str::trim)) {
         (Some(managed), _) => spelled(managed),
         (None, Some(OLD_DEFAULT_SHORTCUT)) if older_release => defaults.shortcut.clone(),
-        (None, Some(value)) => spelled(value),
+        (None, Some(value)) => kept(spelled(value), shortcut_chosen, &defaults.shortcut),
         (None, None) => defaults.shortcut.clone(),
     };
     let shortcut_consent = stored
@@ -170,6 +177,7 @@ pub fn load(directory: &Path) -> Settings {
     Settings {
         shortcut,
         shortcut_managed,
+        shortcut_chosen,
         shortcut_consent: shortcut_consent.to_owned(),
         autostart: managed.flag("general", "autostart").or_else(|| stored.flag("general", "autostart")).unwrap_or(defaults.autostart),
         autostart_managed,
@@ -195,6 +203,7 @@ pub fn save(directory: &Path, settings: &Settings) -> std::io::Result<()> {
     if !settings.shortcut_managed {
         general.insert("shortcut".to_owned(), settings.shortcut.clone());
     }
+    general.insert("shortcut-chosen".to_owned(), settings.shortcut_chosen.to_string());
     general.insert("shortcut-consent".to_owned(), settings.shortcut_consent.clone());
     if !settings.autostart_managed {
         general.insert("autostart".to_owned(), settings.autostart.to_string());
@@ -337,6 +346,16 @@ mod tests {
         let unmanaged = load(directory.path());
         assert!(!unmanaged.shortcut_managed);
         assert_eq!(unmanaged.shortcut, DEFAULT_SHORTCUT);
+    }
+
+    #[test]
+    fn a_default_nobody_chose_follows_the_desktop() {
+        assert_eq!(kept(DEFAULT_SHORTCUT.into(), false, "Ctrl+Alt+P"), "Ctrl+Alt+P");
+        assert_eq!(kept(DEFAULT_SHORTCUT.into(), true, "Ctrl+Alt+P"), DEFAULT_SHORTCUT, "a choice stays, also when it is the usual default");
+        assert_eq!(kept("Ctrl+Alt+K".into(), false, "Ctrl+Alt+P"), "Ctrl+Alt+K");
+        let directory = tempfile::tempdir().unwrap();
+        save(directory.path(), &Settings { shortcut_chosen: true, ..Settings::default() }).unwrap();
+        assert!(load(directory.path()).shortcut_chosen);
     }
 
     #[test]

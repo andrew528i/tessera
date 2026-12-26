@@ -1430,12 +1430,18 @@ TestCase {
             "unanswered": shownKeys("Super+Shift+P is off: the permission request was not answered"),
             "nokeys": shownKeys("Super+Shift+P is off: the desktop keeps this shortcut without keys"),
             "stopped": shownKeys("Super+Shift+P is off: the desktop stopped it"),
+            "unasked": shownKeys("Super+Shift+P is not turned on yet"),
             "failed": shownKeys("Super+Shift+P is off: the desktop could not set it up")
         }
         for (const reason in reasons) {
             compare(show({ "shortcutState": "off", "shortcutReason": reason }), reasons[reason])
             verify(named("shortcutRetry").visible && named("shortcutConfigure").visible && named("shortcutChange").visible, reason)
+            compare(named("shortcutRetry").text, reason === "unasked" ? "Turn on" : "Try again")
         }
+        verify(!named("shortcutSuperHeld").visible)
+        show({ "shortcutState": "bound", "shortcutReason": "", "shortcutLosesSuper": true })
+        verify(named("shortcutSuperHeld").visible, "a shortcut that the menu of the desktop swallows is not praised")
+        show({ "shortcutState": "off", "shortcutReason": "failed", "shortcutLosesSuper": false })
         press("shortcutRetry")
         compare(fake.last("setShortcut"), ["setShortcut", "Super+Shift+P"])
         compare(show({ "shortcutState": "manual", "shortcutBackend": "manual" }), shownKeys("Bind Super+Shift+P in your desktop settings"))

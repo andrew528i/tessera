@@ -299,7 +299,16 @@
     <string name="activity_undo">Rückgängig</string>
     <string name="activity_undone">Rückgängig gemacht</string>
     <string name="activity_undo_title">Import rückgängig machen?</string>
-    <string name="activity_undo_text">%1$d Einträge wandern in den Papierkorb, %2$d davon wurden nach dem Import geändert. Sie können 30 Tage lang wiederhergestellt werden</string>
+    <plurals name="activity_undo_text">
+        <item quantity="one">%1$d Eintrag wird in den Papierkorb verschoben und kann 30 Tage lang wiederhergestellt werden.</item>
+        <item quantity="other">%1$d Einträge werden in den Papierkorb verschoben und können 30 Tage lang wiederhergestellt werden.</item>
+    </plurals>
+    <string name="activity_undo_edited_only">Er wurde nach dem Import bearbeitet.</string>
+    <plurals name="activity_undo_edited">
+        <item quantity="one">%1$d davon wurde nach dem Import bearbeitet.</item>
+        <item quantity="other">%1$d davon wurden nach dem Import bearbeitet.</item>
+    </plurals>
+    <string name="activity_undo_left">Aus diesem Import ist nichts mehr rückgängig zu machen.</string>
     <string name="activity_undo_wait">Es wird geprüft, was in den Papierkorb wandert...</string>
     <string name="bring_title">Passwörter mitbringen</string>
     <plurals name="import_count_logins">
@@ -357,9 +366,12 @@
     <string name="import_updated">aktualisiert %1$d</string>
     <string name="import_skipped_user">%1$d von Ihnen übersprungen</string>
     <string name="import_recycle_left">%1$d im Papierkorb belassen</string>
-    <string name="activity_undo_restored">%1$d ersetzte Einträge kehren zu ihrer vorherigen Version zurück</string>
-    <string name="activity_undo_group">Die vom Import angelegte Gruppe %1$s wird entfernt, das Wiederherstellen ihrer Einträge bringt sie zurück</string>
-    <string name="activity_undo_groups">Die vom Import angelegten Gruppen %1$s werden entfernt, das Wiederherstellen ihrer Einträge bringt sie zurück</string>
+    <plurals name="activity_undo_restored">
+        <item quantity="one">%1$d Eintrag kehrt zu seiner vorherigen Version zurück.</item>
+        <item quantity="other">%1$d Einträge kehren zu ihrer vorherigen Version zurück.</item>
+    </plurals>
+    <string name="activity_undo_group">Die vom Import angelegte Gruppe %1$s wird entfernt, das Wiederherstellen ihrer Einträge bringt sie zurück.</string>
+    <string name="activity_undo_groups">Die vom Import angelegten Gruppen %1$s werden entfernt, das Wiederherstellen ihrer Einträge bringt sie zurück.</string>
     <string name="log_share">Journal teilen</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Wählen Sie einen Bitwarden-Export</string>

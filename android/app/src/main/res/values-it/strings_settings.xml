@@ -311,7 +311,18 @@
     <string name="activity_undo">Annulla</string>
     <string name="activity_undone">Annullato</string>
     <string name="activity_undo_title">Annullare l’importazione?</string>
-    <string name="activity_undo_text">%1$d voci andranno nel cestino, %2$d modificate dopo l’importazione. Possono essere ripristinate per 30 giorni</string>
+    <plurals name="activity_undo_text">
+        <item quantity="one">%1$d voce verrà spostata nel cestino. Potrà essere ripristinata per 30 giorni.</item>
+        <item quantity="other">%1$d voci verranno spostate nel cestino. Potranno essere ripristinate per 30 giorni.</item>
+        <item quantity="many">%1$d voci verranno spostate nel cestino. Potranno essere ripristinate per 30 giorni.</item>
+    </plurals>
+    <string name="activity_undo_edited_only">È stata modificata dopo l’importazione.</string>
+    <plurals name="activity_undo_edited">
+        <item quantity="one">%1$d di esse è stata modificata dopo l’importazione.</item>
+        <item quantity="other">%1$d di esse sono state modificate dopo l’importazione.</item>
+        <item quantity="many">%1$d di esse sono state modificate dopo l’importazione.</item>
+    </plurals>
+    <string name="activity_undo_left">Di questa importazione non resta nulla da annullare.</string>
     <string name="activity_undo_wait">Controllo di cosa andrà nel cestino...</string>
     <string name="bring_title">Porta le tue password</string>
     <plurals name="import_count_logins">
@@ -369,9 +380,13 @@
     <string name="import_updated">aggiornate %1$d</string>
     <string name="import_skipped_user">%1$d saltate da te</string>
     <string name="import_recycle_left">%1$d lasciate nel cestino</string>
-    <string name="activity_undo_restored">%1$d voci sostituite torneranno alla versione precedente</string>
-    <string name="activity_undo_group">Il gruppo %1$s creato dall\'importazione verrà rimosso; ripristinandone le voci tornerà</string>
-    <string name="activity_undo_groups">I gruppi %1$s creati dall\'importazione verranno rimossi; ripristinandone le voci torneranno</string>
+    <plurals name="activity_undo_restored">
+        <item quantity="one">%1$d voce tornerà alla versione precedente.</item>
+        <item quantity="other">%1$d voci torneranno alla versione precedente.</item>
+        <item quantity="many">%1$d voci torneranno alla versione precedente.</item>
+    </plurals>
+    <string name="activity_undo_group">Il gruppo %1$s creato dall\'importazione verrà rimosso; ripristinandone le voci tornerà.</string>
+    <string name="activity_undo_groups">I gruppi %1$s creati dall\'importazione verranno rimossi; ripristinandone le voci torneranno.</string>
     <string name="log_share">Condividi diario</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Scegli un export Bitwarden</string>

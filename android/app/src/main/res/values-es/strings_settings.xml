@@ -311,7 +311,18 @@
     <string name="activity_undo">Deshacer</string>
     <string name="activity_undone">Deshecho</string>
     <string name="activity_undo_title">¿Deshacer la importación?</string>
-    <string name="activity_undo_text">%1$d entradas irán a la papelera, %2$d de ellas se editaron tras la importación. Se pueden restaurar durante 30 días</string>
+    <plurals name="activity_undo_text">
+        <item quantity="one">%1$d entrada se moverá a la papelera. Se puede restaurar durante 30 días.</item>
+        <item quantity="other">%1$d entradas se moverán a la papelera. Se pueden restaurar durante 30 días.</item>
+        <item quantity="many">%1$d entradas se moverán a la papelera. Se pueden restaurar durante 30 días.</item>
+    </plurals>
+    <string name="activity_undo_edited_only">Se editó después de la importación.</string>
+    <plurals name="activity_undo_edited">
+        <item quantity="one">%1$d de ellas se editó después de la importación.</item>
+        <item quantity="other">%1$d de ellas se editaron después de la importación.</item>
+        <item quantity="many">%1$d de ellas se editaron después de la importación.</item>
+    </plurals>
+    <string name="activity_undo_left">No queda nada de esta importación para deshacer.</string>
     <string name="activity_undo_wait">Comprobando qué irá a la papelera...</string>
     <string name="bring_title">Trae tus contraseñas</string>
     <plurals name="import_count_logins">
@@ -369,9 +380,13 @@
     <string name="import_updated">actualizadas %1$d</string>
     <string name="import_skipped_user">%1$d omitidas por ti</string>
     <string name="import_recycle_left">%1$d quedan en la papelera</string>
-    <string name="activity_undo_restored">%1$d entradas reemplazadas volverán a su versión anterior</string>
-    <string name="activity_undo_group">Se eliminará el grupo %1$s que creó la importación; al restaurar sus entradas vuelve</string>
-    <string name="activity_undo_groups">Se eliminarán los grupos %1$s que creó la importación; al restaurar sus entradas vuelven</string>
+    <plurals name="activity_undo_restored">
+        <item quantity="one">%1$d entrada volverá a su versión anterior.</item>
+        <item quantity="other">%1$d entradas volverán a su versión anterior.</item>
+        <item quantity="many">%1$d entradas volverán a su versión anterior.</item>
+    </plurals>
+    <string name="activity_undo_group">Se eliminará el grupo %1$s que creó la importación; al restaurar sus entradas vuelve.</string>
+    <string name="activity_undo_groups">Se eliminarán los grupos %1$s que creó la importación; al restaurar sus entradas vuelven.</string>
     <string name="log_share">Compartir diario</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Elige una exportación de Bitwarden</string>

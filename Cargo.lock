@@ -4360,6 +4360,7 @@ dependencies = [
 name = "tessera-ffi"
 version = "1.4.0"
 dependencies = [
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",

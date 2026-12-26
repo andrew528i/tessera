@@ -6,6 +6,7 @@ import android.app.slice.Slice
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -783,7 +784,7 @@ class Suggestions(private val context: Context, private val specs: List<InlinePr
             val slice: Slice = InlineSuggestionUi.newContentBuilder(attribution)
                 .setTitle(title)
                 .setSubtitle(subtitle)
-                .setStartIcon(if (icon != null) Icon.createWithBitmap(icon) else Icon.createWithResource(context, R.drawable.ic_autofill))
+                .setStartIcon(if (icon != null) Icon.createWithBitmap(icon).setTintBlendMode(BlendMode.DST) else Icon.createWithResource(context, R.drawable.ic_autofill))
                 .setContentDescription("$title, $subtitle")
                 .build()
                 .slice

@@ -25,4 +25,5 @@ uniffi = { version = "0.33", features = ["cli"] }
 zeroize = "1.9"
 
 [dev-dependencies]
+rusqlite = { version = "0.43", features = ["bundled"] }
 tempfile = "3.27"

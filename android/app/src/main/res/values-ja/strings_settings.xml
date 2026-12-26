@@ -287,7 +287,14 @@
     <string name="activity_undo">元に戻す</string>
     <string name="activity_undone">元に戻しました</string>
     <string name="activity_undo_title">インポートを元に戻しますか？</string>
-    <string name="activity_undo_text">%1$d件のエントリがごみ箱に移動します。うち%2$d件はインポート後に編集されています。30日間は復元できます</string>
+    <plurals name="activity_undo_text">
+        <item quantity="other">%1$d件のエントリをごみ箱に移動します。30日間は復元できます。</item>
+    </plurals>
+    <string name="activity_undo_edited_only">このエントリはインポート後に編集されています。</string>
+    <plurals name="activity_undo_edited">
+        <item quantity="other">そのうち%1$d件はインポート後に編集されています。</item>
+    </plurals>
+    <string name="activity_undo_left">このインポートで元に戻せるものはありません。</string>
     <string name="activity_undo_wait">ごみ箱に移動する内容を確認しています...</string>
     <string name="bring_title">パスワードを取り込む</string>
     <plurals name="import_count_logins">
@@ -344,9 +351,11 @@
     <string name="import_updated">%1$d件を更新</string>
     <string name="import_skipped_user">%1$d件をスキップ</string>
     <string name="import_recycle_left">%1$d件をゴミ箱に残す</string>
-    <string name="activity_undo_restored">置き換えた%1$d件は元のバージョンに戻ります</string>
-    <string name="activity_undo_group">インポートで作成されたグループ %1$s は削除されます。エントリを復元すると元に戻ります</string>
-    <string name="activity_undo_groups">インポートで作成されたグループ %1$s は削除されます。エントリを復元すると元に戻ります</string>
+    <plurals name="activity_undo_restored">
+        <item quantity="other">%1$d件のエントリを以前のバージョンに戻します。</item>
+    </plurals>
+    <string name="activity_undo_group">インポートで作成されたグループ %1$s は削除されます。エントリを復元すると元に戻ります。</string>
+    <string name="activity_undo_groups">インポートで作成されたグループ %1$s は削除されます。エントリを復元すると元に戻ります。</string>
     <string name="log_share">ジャーナルを共有</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Bitwardenのエクスポートを選択</string>

@@ -400,7 +400,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                                 cardValues[CARD_CVV]?.let { cvv -> Pill(stringResource(R.string.card_copy_cvv), false, { copyCard(CARD_CVV, cvv) }, tag = "copyCvv") }
                                 cardValues[CARD_PIN]?.let { pin -> Pill(stringResource(R.string.card_copy_pin), false, { copyCard(CARD_PIN, pin) }, tag = "copyPin") }
                             }
-                            Text(stringResource(R.string.card_tap_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.padding(start = 4.dp))
+                            Text(stringResource(R.string.card_tap_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
                         }
                     } else {
                         Panel { Column { FieldRows(ordered.filter { it.first.name in CARD_FIELDS }) } }

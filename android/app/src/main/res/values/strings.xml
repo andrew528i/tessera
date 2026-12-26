@@ -15,6 +15,7 @@
     <string name="edit_conflict">Entry changed while it was being edited. Reload it and try again.</string>
     <string name="error_network">Your other devices are out of reach. Everything stays on the phone and syncs when your devices are on the same network.</string>
     <string name="error_corrupt">The vault data is damaged</string>
+    <string name="error_storage">The data could not be read or saved. Check the free space on this phone and try again.</string>
     <string name="error_no_peers">Your other devices aren\'t on this network right now. Everything stays on the phone and syncs when your devices are on the same network.</string>
     <string name="error_new_biometric">New biometrics were added on the phone. Unlock with the master password once.</string>
     <string name="error_broken_biometric_key">The phone lost the biometric key. Unlock with the master password once to set it up again.</string>

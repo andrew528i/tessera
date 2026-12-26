@@ -14,6 +14,7 @@
     <string name="edit_conflict">La voce è cambiata durante la modifica. Ricaricalo e riprova.</string>
     <string name="error_network">Gli altri tuoi dispositivi non sono raggiungibili. Tutto resta sul telefono e si sincronizza quando i dispositivi sono sulla stessa rete.</string>
     <string name="error_corrupt">I dati della cassaforte sono danneggiati</string>
+    <string name="error_storage">Impossibile leggere o salvare i dati. Controlla lo spazio libero del telefono e riprova.</string>
     <string name="error_no_peers">Gli altri tuoi dispositivi non sono su questa rete in questo momento. Tutto resta sul telefono e si sincronizza quando i dispositivi sono sulla stessa rete.</string>
     <string name="error_new_biometric">Sono stati aggiunti nuovi dati biometrici sul telefono. Sblocca una volta con la password principale.</string>
     <string name="error_broken_biometric_key">Il telefono ha perso la chiave biometrica. Sblocca una volta con la password principale per configurarla di nuovo.</string>

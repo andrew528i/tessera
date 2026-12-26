@@ -1245,7 +1245,7 @@ private fun WebsitesField(text: String?, problem: (String) -> String?, insist: B
         replaced { it.add(to, it.removeAt(from)) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.field_websites), style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(start = 4.dp))
+        Text(stringResource(R.string.field_websites), style = MaterialTheme.typography.labelMedium, color = Palette.muted)
         rows.forEachIndexed { index, row ->
             key(ids[index]) {
                 val position by rememberUpdatedState(index)

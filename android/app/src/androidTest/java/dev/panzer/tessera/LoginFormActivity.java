@@ -158,6 +158,10 @@ public class LoginFormActivity extends Activity {
             password.setHint("New password");
             layout.addView(current);
         }
+        if (fields.contains("lone")) {
+            if (fields.contains("loyalty")) number.setHint("Loyalty card number");
+            layout.addView(number);
+        }
         if (fields.contains("pin")) {
             password.setHint("PIN");
             password.setAutofillHints((String[]) null);

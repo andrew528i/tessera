@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use zeroize::Zeroize;
 
-use crate::form::Field;
+use crate::form::{Field, FieldKind};
 use crate::format::{Expiry, ExpiryLayout};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,7 +80,7 @@ static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
 });
 static BANK_CARD: LazyLock<Regex> = LazyLock::new(|| pattern(r"(credit|debit|bank|payment|visa|mastercard).{0,12}card|kreditkarte|carte (bancaire|de cr[eé]dit)|tarjeta de (cr[eé]dito|d[eé]bito)|cart[aã]o de (cr[eé]dito|d[eé]bito)|carta di (credito|debito)|karty (kredytowej|płatniczej)|банковск|クレジットカード"));
 static OTHER_CARD: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"gift|voucher|coupon|loyalty|reward|bonus|member|club|library|discount|store.?credit|sim.?card|id.?card|insurance|geschenk|gutschein|kundenkarte|cadeau|fid[eé]lit[eé]|regalo|fidelidad|fedelt[aà]|presente|podarunk|lojalno|подароч|бонус|скидочн|читательск|полис|ギフト|ポイント")
+    pattern(r"gift|voucher|coupon|loyalty|reward|bonus|member|club|library|discount|store.?credit|sim.?card|id.?card|insurance|geschenk|gutschein|kundenkarte|cadeau|fid[eé]lit[eé]|regalo|fidelidad|fedelt[aà]|presente|podarunk|lojalno|подароч|бонус|скидочн|читательск|полис|ギフト|ポイント|recipient|payee|b[eé]n[eé]fici|empfänger|destinat|odbiorc|получател|受取")
 });
 static HOLDER: LazyLock<Regex> = LazyLock::new(|| {
     pattern(r"card.?holder|holder.?name|name.?on.?(the.?)?card|(?:^|[^a-z])cc.?name(?:[^a-z]|$)|karteninhaber|titular de (la )?tarjeta|titular do cart[aã]o|titulaire de (la )?carte|titolare (della )?carta|posiadacz karty|владел[еь]ц карты|имя (на|владельца) карты|カード名義")
@@ -255,8 +255,12 @@ fn shipping(tokens: &[String], words: &str, section: Option<Section>) -> bool {
 
 fn lone_number(field: &Field) -> bool {
     let words = field.words();
-    let digits = matches!(field.html_type().as_str(), "tel" | "number") || matches!(field.inputmode.as_str(), "numeric" | "tel" | "decimal") || (16..=24).contains(&field.max_length);
+    let digits = matches!(field.kind, FieldKind::Number | FieldKind::Phone) || matches!(field.html_type().as_str(), "tel" | "number") || matches!(field.inputmode.as_str(), "numeric" | "tel" | "decimal") || (16..=24).contains(&field.max_length);
     !OTHER_CARD.is_match(&words) && (digits || BANK_CARD.is_match(&words))
+}
+
+fn signs_in(field: &Field) -> bool {
+    field.masked || field.number_password || field.html_type() == "password"
 }
 
 fn card_form(hinted: &[Part], worded: &[Part]) -> bool {
@@ -269,6 +273,7 @@ pub fn classify(fields: &[Field], sections: &[Option<Section>]) -> Vec<Option<Pa
     let mut found: Vec<(Option<Part>, Option<Part>, bool)> = Vec::with_capacity(fields.len());
     let mut bare = Vec::new();
     let mut lone = false;
+    let mut login = false;
     for (index, field) in fields.iter().enumerate() {
         if !field.visible {
             found.push((None, None, false));
@@ -278,6 +283,7 @@ pub fn classify(fields: &[Field], sections: &[Option<Section>]) -> Vec<Option<Pa
         let words = field.words();
         let card = hinted_card(&tokens).inspect(|part| hinted.push(*part)).or_else(|| worded_card(&words).inspect(|part| worded.push(*part)));
         lone |= card == Some(Part::Number) && lone_number(field);
+        login |= card.is_none() && signs_in(field);
         let section = sections.get(index).copied().flatten();
         let billing = if card.is_none() && !shipping(&tokens, &words, section) {
             hinted_billing(&tokens).or_else(|| worded_billing(&words)).or_else(|| typed_billing(field))
@@ -300,7 +306,7 @@ pub fn classify(fields: &[Field], sections: &[Option<Section>]) -> Vec<Option<Pa
             _ => None,
         };
     }
-    let card_form = lone || card_form(&hinted, &worded);
+    let card_form = (lone && !login) || card_form(&hinted, &worded);
     found.into_iter().map(|(card, billing, marked)| if card_form { card.or(billing) } else if marked { billing } else { None }).collect()
 }
 
@@ -674,6 +680,32 @@ mod tests {
         }
         assert_eq!(classify(&[field("text", "", "Card number", "")], &[]), [None], "nothing says these are digits of a bank card");
         assert_eq!(classify(&[field("tel", "phone", "Phone", "tel")], &[]), [None]);
+    }
+
+    #[test]
+    fn a_card_number_alone_is_read_in_apps_too() {
+        let native = |hint: &str, kind: FieldKind| Field { hint: Some(hint.into()), kind, visible: true, max_length: -1, ..Field::default() };
+        assert_eq!(classify(&[native("Card number", FieldKind::Number)], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[native("Номер карты", FieldKind::Phone)], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[native("Debit card number", FieldKind::Text)], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[native("Card number", FieldKind::Text)], &[]), [None]);
+        for other in ["Loyalty card number", "Recipient's card number", "Номер карты получателя", "Kartennummer des Empfängers"] {
+            assert_eq!(classify(&[native(other, FieldKind::Number)], &[]), [None], "{other}");
+        }
+    }
+
+    #[test]
+    fn a_card_number_that_signs_in_to_a_bank_is_a_login() {
+        let number = Field { inputmode: "numeric".into(), ..field("text", "", "Номер карты", "") };
+        let password = Field { masked: true, ..field("password", "password", "Пароль", "") };
+        assert_eq!(classify(&[number.clone(), password], &[]), [None, None]);
+        let pin = Field { number_password: true, hint: Some("PIN".into()), visible: true, max_length: -1, ..Field::default() };
+        let native = Field { hint: Some("Kartennummer".into()), kind: FieldKind::Number, visible: true, max_length: 16, ..Field::default() };
+        assert_eq!(classify(&[native, pin], &[]), [None, None]);
+        let hidden = Field { masked: true, visible: false, ..field("password", "password", "Password", "") };
+        assert_eq!(classify(&[number.clone(), hidden], &[]), [Some(Part::Number), None]);
+        let code = Field { masked: true, ..field("password", "cvc", "CVC", "") };
+        assert_eq!(classify(&[number, code], &[]), [Some(Part::Number), Some(Part::Code)], "a masked security code still belongs to a payment form");
     }
 
     #[test]

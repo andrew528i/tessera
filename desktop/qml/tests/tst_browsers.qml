@@ -186,7 +186,7 @@ TestCase {
         const text = name => named("browserState:" + name).text
         compare(named("browserRow:Chrome"), null, "a connected browser is listed once")
         verify(text("Google Chrome").startsWith("Connected since "))
-        verify(text("Edge").indexOf("Open it from the browser") > 0, text("Edge"))
+        verify(text("Edge").indexOf("puzzle piece") > 0, text("Edge"))
         compare(text("Firefox"), "Tessera fills passwords here once the extension is added.")
         compare(named("installExtension:Firefox").text, "Add to Firefox")
         compare(text("Brave"), "The extension for this browser is coming.")

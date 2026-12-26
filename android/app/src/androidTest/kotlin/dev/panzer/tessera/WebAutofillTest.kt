@@ -227,7 +227,7 @@ class WebAutofillTest {
                 null,
             )
         }
-        page("retry", host = "admin.alice.myshopify.com")
+        page("retry", host = "alice.myshopify.com")
         input("Password").click()
         pick("Alice shop").click()
         shows("password=alice-pass")

@@ -5877,6 +5877,14 @@
         <source>Show icon in the menu bar</source>
         <translation>メニューバーにアイコンを表示</translation>
     </message>
+    <message>
+        <source>%1 is not turned on yet</source>
+        <translation>%1 はまだオンになっていません</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>オンにする</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>

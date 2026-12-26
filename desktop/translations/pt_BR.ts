@@ -5882,6 +5882,14 @@
         <source>Show icon in the menu bar</source>
         <translation>Mostrar o ícone na barra de menus</translation>
     </message>
+    <message>
+        <source>%1 is not turned on yet</source>
+        <translation>%1 ainda não está ativado</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>Ativar</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>

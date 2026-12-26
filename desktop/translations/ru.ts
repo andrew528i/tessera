@@ -5887,6 +5887,14 @@
         <source>Show icon in the menu bar</source>
         <translation>Показывать значок в строке меню</translation>
     </message>
+    <message>
+        <source>%1 is not turned on yet</source>
+        <translation>%1 ещё не включено</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>Включить</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>

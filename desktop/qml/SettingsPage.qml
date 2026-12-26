@@ -29,6 +29,8 @@ Item {
             return qsTr("Bind %1 in your desktop settings").arg(shortcut)
         case "off":
             switch (main.settings.shortcutReason) {
+            case "unasked":
+                return qsTr("%1 is not turned on yet").arg(shortcut)
             case "declined":
                 return qsTr("%1 is off: the permission was declined").arg(shortcut)
             case "conflict":
@@ -319,7 +321,7 @@ Item {
                         objectName: "shortcutRetry"
                         visible: shortcutActions.retry
                         compact: true
-                        text: qsTr("Try again")
+                        text: main.settings.shortcutReason === "unasked" ? qsTr("Turn on") : qsTr("Try again")
                         onClicked: main.api.setShortcut(main.settings.shortcut)
                     }
                     OverlayButton {

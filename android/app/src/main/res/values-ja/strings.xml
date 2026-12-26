@@ -14,6 +14,7 @@
     <string name="edit_conflict">編集中にエントリが変更されました。リロードして再試行してください。</string>
     <string name="error_network">他のデバイスに接続できません。データはすべてスマートフォンに残り、デバイスが同じネットワークにつながったときに同期されます。</string>
     <string name="error_corrupt">保管庫のデータが破損しています</string>
+    <string name="error_storage">データの読み込みまたは保存ができませんでした。スマートフォンの空き容量を確認して、もう一度お試しください。</string>
     <string name="error_no_peers">他のデバイスは今このネットワークにありません。データはすべてスマートフォンに残り、デバイスが同じネットワークにつながったときに同期されます。</string>
     <string name="error_new_biometric">スマートフォンに新しい生体認証データが追加されました。一度マスターパスワードでロック解除してください。</string>
     <string name="error_broken_biometric_key">スマートフォンから生体認証用の鍵が失われました。一度マスターパスワードでロック解除すると、再設定されます。</string>

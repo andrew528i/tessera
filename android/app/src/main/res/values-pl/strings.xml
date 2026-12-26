@@ -14,6 +14,7 @@
     <string name="edit_conflict">Wpis został zmieniony w trakcie edycji. Załaduj go ponownie i spróbuj ponownie.</string>
     <string name="error_network">Twoje pozostałe urządzenia są poza zasięgiem. Wszystko zostaje na telefonie i zsynchronizuje się, gdy urządzenia będą w tej samej sieci.</string>
     <string name="error_corrupt">Dane sejfu są uszkodzone</string>
+    <string name="error_storage">Nie udało się odczytać lub zapisać danych. Sprawdź wolne miejsce w telefonie i spróbuj ponownie.</string>
     <string name="error_no_peers">Twoich pozostałych urządzeń nie ma teraz w tej sieci. Wszystko zostaje na telefonie i zsynchronizuje się, gdy urządzenia będą w tej samej sieci.</string>
     <string name="error_new_biometric">Na telefonie dodano nowe dane biometryczne. Odblokuj raz hasłem głównym.</string>
     <string name="error_broken_biometric_key">Telefon utracił klucz biometryczny. Odblokuj raz hasłem głównym, aby skonfigurować go ponownie.</string>

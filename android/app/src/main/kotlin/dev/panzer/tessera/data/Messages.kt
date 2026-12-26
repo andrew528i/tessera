@@ -25,6 +25,8 @@ fun describe(context: Context, error: Throwable): String = when (error) {
 }
 
 object CoreMessages {
+    private const val STORAGE = "storage: "
+
     val translated: Map<String, Int> = mapOf(
         "Another device is already called {}" to R.string.core_device_name_taken,
         "Connect the phone to the same Wi-Fi as the new device first" to R.string.core_connect_wifi_first,
@@ -189,6 +191,8 @@ object CoreMessages {
         pattern.matchEntire(detail.trim())?.let { message to it.groupValues.drop(1) }
     }
 
-    fun describe(context: Context, detail: String): String =
-        match(detail)?.let { (message, values) -> context.getString(message, *values.toTypedArray()) } ?: detail.replaceFirstChar { it.uppercase() }
+    fun describe(context: Context, detail: String): String = when {
+        detail.startsWith(STORAGE) -> context.getString(R.string.error_storage)
+        else -> match(detail)?.let { (message, values) -> context.getString(message, *values.toTypedArray()) } ?: detail.replaceFirstChar { it.uppercase() }
+    }
 }

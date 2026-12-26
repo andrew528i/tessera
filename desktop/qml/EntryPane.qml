@@ -118,7 +118,7 @@ Rectangle {
         id: detailsColumn
         objectName: "detailsColumn"
         anchors.fill: parent
-        anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
+        anchors.margins: main.width < 980 ? theme.spaceXl : theme.spaceXxl
         spacing: theme.spaceM
         visible: !main.editing && !main.creatingEntry && !pane.several && main.selectedPath.length > 0 && main.detailsTab === "details"
 
@@ -195,7 +195,7 @@ Rectangle {
         id: historyView
         objectName: "historyView"
         anchors.fill: parent
-        anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
+        anchors.margins: main.width < 980 ? theme.spaceXl : theme.spaceXxl
         visible: !main.editing && !main.creatingEntry && !pane.several && main.selectedPath.length > 0 && main.detailsTab === "history"
         versions: pane.history
         nowChanges: main.historyVersions && main.historyVersions.path === main.selectedPath ? main.historyVersions.now : null

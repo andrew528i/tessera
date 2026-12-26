@@ -1275,6 +1275,7 @@ ColumnLayout {
                             objectName: "groupScroller"
                             anchors.left: parent.left
                             anchors.right: parent.right
+                            anchors.rightMargin: theme.spaceXl
                             height: Math.min(groupChoices.implicitHeight, 2 * theme.controlHeightCompact + theme.spaceS)
                             visible: !groupField.creating
                             contentWidth: width

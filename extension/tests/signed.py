@@ -4,7 +4,7 @@ import pathlib
 import sys
 import zipfile
 
-SHA256 = "908e83117174eb474e1bff9faf67b3d833ac68190ef38c1cbaa42795eb277a1c"
+SHA256 = "6155ce7079f64ebf9892b0ab5aa1ca6ac79fc31d0cdcda235d49527273eef42c"
 EXTENSION = pathlib.Path(__file__).resolve().parents[1]
 SIGNED = EXTENSION / "signed" / "tessera-firefox.xpi"
 SOURCE = EXTENSION / "browser"

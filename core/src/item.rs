@@ -226,6 +226,10 @@ pub fn is_secret_field(name: &str) -> bool {
     SECRET_FIELDS.contains(&name) || passkey_field(name).is_some_and(|(_, part)| part == "key")
 }
 
+pub(crate) fn is_meta_field(name: &str) -> bool {
+    META_FIELDS.contains(&name)
+}
+
 pub fn is_billing_field(name: &str) -> bool {
     BILLING_FIELDS.contains(&name)
 }

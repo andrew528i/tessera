@@ -2667,8 +2667,8 @@ fn every_record_of_a_hidden_space_sits_on_a_row_a_plain_vault_has_too() {
             assert_eq!(vault.import_choices(&parsed, &tessera_core::Placement::General, "Desk", now_millis(), &choices).unwrap().added, 1);
             let imported = titles(vault);
             assert!(imported.contains(&"Bank".to_owned()), "{imported:?}");
-            assert_eq!(vault.import_choices(&parsed, &tessera_core::Placement::General, "Desk", now_millis(), &choices).unwrap().added, 0);
-            assert_eq!(titles(vault), imported, "the same backup imported twice adds nothing");
+            let known = vault.import_preview(&parsed).unwrap().rows.into_iter().find(|row| row.key == ordinary.to_string()).unwrap();
+            assert!(matches!(known.status, tessera_core::RowStatus::Copy) && !known.checked_by_default, "the same backup is recognised and adds nothing by itself: {:?}", known.status);
         })),
     ];
     let mut leaks = Vec::new();
@@ -2698,4 +2698,33 @@ fn every_hidden_space_is_told_apart_and_the_ordinary_one_has_no_mark() {
     assert!(first.is_some());
     assert_eq!(mark(HIDDEN), first, "the mark stays the same from one unlock to the next");
     assert_ne!(mark(other), first);
+}
+
+#[test]
+fn an_entry_in_the_trash_of_a_hidden_space_comes_back_from_a_backup_without_a_trace() {
+    let (fixture, vault) = roomy_fixture(Some(HIDDEN));
+    drop(vault);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let id = hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Quiet"), Change::secret(field::PASSWORD, "at-the-backup")]).unwrap();
+    let unlock = tessera_core::import::Unlock { password: Some(HIDDEN), key_file: None };
+    let parsed = tessera_core::import::read(tessera_core::import::Format::TesseraBackup, &hidden.backup(HIDDEN, kdf(), 42).unwrap(), Some(&unlock)).unwrap();
+    let mut import = |vault: &mut Vault| vault.import_choices(&parsed, &tessera_core::Placement::General, "Desk", now_millis(), &Default::default()).unwrap();
+    hidden.update(id, &[Change::secret(field::PASSWORD, "after-the-backup")]).unwrap();
+    hidden.trash_item(id).unwrap();
+    let ids: Vec<_> = plain_ids(&fixture.path).into_keys().collect();
+
+    let report = import(&mut hidden);
+    assert_eq!((titles(&mut hidden), report.added), (vec!["Quiet".to_owned()], 0));
+    assert_eq!(hidden.item(id).unwrap().value(field::PASSWORD), Some("after-the-backup"));
+    hidden.undo_import(report.activity).unwrap();
+    assert!(titles(&mut hidden).is_empty());
+    assert_eq!(hidden.trashed().unwrap()[0].value(field::PASSWORD), Some("after-the-backup"));
+
+    hidden.purge_item(id).unwrap();
+    assert_eq!(import(&mut hidden).added, 1);
+    assert_eq!(import(&mut hidden).added, 0);
+    assert_eq!(titles(&mut hidden), ["Quiet"]);
+    let after = plain_ids(&fixture.path);
+    assert_eq!(after.keys().copied().collect::<Vec<_>>(), ids, "no id is added");
+    assert!(after.values().all(|(plain, opaque)| *plain == 0 || *opaque == 0));
 }

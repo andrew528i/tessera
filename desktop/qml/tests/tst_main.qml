@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import ".."
 import "../Keys.js" as Shown
 
 TestCase {
@@ -4167,6 +4168,42 @@ TestCase {
         fresh.close()
         fresh.destroy()
         newFake.destroy()
+    }
+
+    Component {
+        id: smallRoom
+        Item {
+            id: room
+            property var api: testCase.fake
+            property int roomHeight: 280
+            property string welcomeMode: "choices"
+            property bool welcomeImport: false
+            property bool wizardBusy: false
+            property string wizardError: ""
+            property string wizardField: ""
+            property var languages: testCase.main.languages
+            property var settings: testCase.main.settings
+            property var listen: testCase.main.listen
+            property var join: testCase.main.join
+            property var camera: testCase.main.camera
+            function currentLanguageName() { return testCase.main.currentLanguageName() }
+            height: roomHeight
+            WelcomePage { anchors.fill: parent; main: room }
+        }
+    }
+
+    function test_every_first_choice_is_in_sight_on_the_smallest_screens() {
+        for (const [width, height] of [[408, 280], [579, 280], [805, 437], [807, 408], [856, 436]]) {
+            const room = smallRoom.createObject(main.contentItem, { "width": width, "roomHeight": height })
+            waitForPolish(main)
+            for (const name of ["welcomeCreateButton", "welcomeJoinButton", "welcomeRestoreButton", "welcomeImportButton"]) {
+                const button = findChild(room, name)
+                const top = button.mapToItem(room, 0, 0).y
+                verify(top >= 0 && top + button.height <= height, name + " is cut off at " + width + "x" + height + ": " + top)
+            }
+            room.destroy()
+            wait(0)
+        }
     }
 
     function test_the_setup_window_takes_the_height_of_each_step() {

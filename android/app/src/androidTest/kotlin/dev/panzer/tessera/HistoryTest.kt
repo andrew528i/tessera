@@ -1,6 +1,7 @@
 package dev.panzer.tessera
 
 import android.content.res.Configuration
+import android.text.format.DateUtils
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
@@ -148,6 +149,8 @@ class HistoryTest {
             val passwordChanged = app.getString(R.string.history_changed_list, app.getString(R.string.field_password))
             assertTrue("the current state names the latest save", compose.onRoot(useUnmergedTree = true).printToString().contains(passwordChanged))
             assertTrue("the newest version names its save: ${text("versionChanges:0")}", text("versionChanges:0").startsWith(app.getString(R.string.history_changed_list, app.getString(R.string.field_username))))
+            val until = DateUtils.formatDateTime(compose.activity, runBlocking { app.vault.history(id) }.maxOf { it.millis }.toLong(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME)
+            assertTrue("a version says until when it was in use", compose.onRoot(useUnmergedTree = true).printToString().contains(app.getString(R.string.history_until, until)))
             shot(folder, "01-history-list")
             openVersion(0)
             waitFor("versionDetails")

@@ -172,6 +172,19 @@ class MatcherTest {
     }
 
     @Test
+    fun neighboursUnderAPublicSuffixNeverShareALogin() {
+        for (suffix in listOf("myshopify.com", "me.uk", "workers.dev", "s3.amazonaws.com", "ngrok-free.app")) {
+            val alice = login("Alice", "https://alice.$suffix")
+            val bob = Target("bob.$suffix", "com.android.chrome")
+            assertEquals(suffix, emptyList<Entry>(), Matcher.rank(listOf(alice), bob))
+            assertEquals(suffix, emptyList<Entry>(), Matcher.offered(listOf(alice), bob, false, null, null, null))
+            assertEquals("a password typed at $suffix never lands in the login of a neighbour", false, Matcher.belongs(alice, bob))
+            assertEquals(suffix, listOf("Alice"), Matcher.rank(listOf(alice), Target("admin.alice.$suffix", "com.android.chrome")).map { it.title })
+        }
+        assertEquals("Alice", Matcher.title(Target("alice.myshopify.com", null)))
+    }
+
+    @Test
     fun anAppTargetBelongsToTheSameAppOnly() {
         val keeper = Target(null, "com.callpod.android_apps.keeper")
         val gmail = login("Gmail", "https://mail.google.com")

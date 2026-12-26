@@ -187,6 +187,23 @@ class CardAutofillTest {
             assertTrue("no card is offered on a login form", !device.hasObject(By.text(TRAVEL_CARD)))
             leave()
 
+            form("lone")
+            field("Card number").click()
+            card().click()
+            filled("/// card=4111111111111111/////")
+            leave()
+
+            form("lone,loyalty")
+            field("Loyalty card number").click()
+            assertTrue("a loyalty card is not a bank card", device.wait(Until.findObject(By.text(TRAVEL_CARD)), 3_000) == null)
+            leave()
+
+            form("lone,pin")
+            field("PIN").click()
+            pick("Shop login")
+            assertTrue("a bank that signs in with the card number asks for a login", !device.hasObject(By.text(TRAVEL_CARD)))
+            leave()
+
             app.vault.lock()
             form("cardwords")
             field("Card number").click()

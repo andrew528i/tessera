@@ -293,6 +293,7 @@ class World {
         },
         getUILanguage: () => "en",
       },
+      permissions: { contains: async () => false, request: async () => false },
       offscreen: { hasDocument: async () => true, closeDocument: async () => {} },
       storage: { session: area(() => this.session), local: area(() => this.local) },
       tabs: {

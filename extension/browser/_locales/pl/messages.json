@@ -499,6 +499,25 @@
       }
     }
   },
+  "aloneBodyCards": {
+    "message": "$VALUE$ też proponuje zapisywanie haseł i kart, a jego podpowiedzi zasłaniają podpowiedzi Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "$VALUE$ nie proponuje już zapisywania haseł ani zapisywania i wypełniania kart. Zapisane dane tam zostają, a Tessera może zaimportować hasła.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "Nie zapisano. Rozszerzenie zostało właśnie uruchomione ponownie, zaloguj się jeszcze raz."
+  },
   "saveLogin": {
     "message": "Zapisz"
   },

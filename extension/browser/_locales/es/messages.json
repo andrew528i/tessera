@@ -499,6 +499,25 @@
       }
     }
   },
+  "aloneBodyCards": {
+    "message": "$VALUE$ también ofrece guardar contraseñas y tarjetas, y sus sugerencias tapan las de Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "$VALUE$ ya no ofrece guardar contraseñas ni guardar o rellenar tarjetas. Lo que tiene sigue ahí y Tessera puede importar las contraseñas.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "No se ha guardado. La extensión acaba de reiniciarse, inicia sesión otra vez."
+  },
   "saveLogin": {
     "message": "Guardar"
   },

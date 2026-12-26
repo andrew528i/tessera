@@ -499,6 +499,25 @@
       }
     }
   },
+  "aloneBodyCards": {
+    "message": "$VALUE$ propose aussi d’enregistrer les mots de passe et les cartes, et ses suggestions cachent celles de Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "$VALUE$ ne propose plus d’enregistrer les mots de passe, ni d’enregistrer ou de remplir les cartes. Ce qu’il contient y reste, et Tessera peut importer les mots de passe.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "Non enregistré. L’extension vient de redémarrer, veuillez vous connecter encore une fois."
+  },
   "saveLogin": {
     "message": "Enregistrer"
   },

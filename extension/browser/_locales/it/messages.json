@@ -499,6 +499,25 @@
       }
     }
   },
+  "aloneBodyCards": {
+    "message": "Anche $VALUE$ propone di salvare password e carte, e i suoi suggerimenti coprono quelli di Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "$VALUE$ non propone più di salvare le password né di salvare o compilare le carte. Quello che ha resta lì e Tessera può importare le password.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "Non salvato. L’estensione è appena stata riavviata, accedi ancora una volta."
+  },
   "saveLogin": {
     "message": "Salva"
   },

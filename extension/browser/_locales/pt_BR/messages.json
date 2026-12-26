@@ -499,6 +499,25 @@
       }
     }
   },
+  "aloneBodyCards": {
+    "message": "O $VALUE$ também oferece salvar senhas e cartões, e as sugestões dele cobrem as do Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "O $VALUE$ não oferece mais salvar senhas nem salvar ou preencher cartões. O que ele tem continua lá, e o Tessera pode importar as senhas.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "Não foi salvo. A extensão acabou de reiniciar, entre mais uma vez."
+  },
   "saveLogin": {
     "message": "Salvar"
   },

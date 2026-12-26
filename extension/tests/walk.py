@@ -178,6 +178,9 @@ class Walk:
             self.written = install_manifests(self.arguments.host)
             firefox_profile(pathlib.Path(self.profile.name), 2835, self.arguments.dark, "en-US", 1.0)
             shape = [] if self.arguments.visible else ["--headless"]
+            if self.arguments.visible:
+                with (pathlib.Path(self.profile.name) / "user.js").open("a") as settings:
+                    settings.write('\nuser_pref("remote.prefs.recommended", false);\n')
             if not self.arguments.visible:
                 environment = {**environment, "MOZ_HEADLESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "860"}
             self.process = subprocess.Popen(

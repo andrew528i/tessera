@@ -90,6 +90,7 @@
     menuHeight: 0,
     resting: false,
     telling: false,
+    planless: true,
     scanMillis: 0,
     notice: null,
     noticeId: null,
@@ -167,12 +168,14 @@
         return;
       }
       state.signature = page.signature;
+      state.planless = true;
       state.judged = wording(page);
       const elements = tesseraPage("elements");
       elements.forEach(listenAround);
       state.elements = elements;
       if (!page.form.fields.length || !worthAsking(page.form)) {
         state.planned = [];
+        state.planless = false;
         state.offers.clear();
         state.known.clear();
         if (!state.framed) {
@@ -186,6 +189,7 @@
       state.locked = Boolean(reply?.locked);
       state.lockedOffered &&= state.locked;
       state.planned = (reply?.roles ?? []).map((role, index) => ({ index, role, offer: offerFor(role, reply), explains: explains(role, reply) })).filter((plan) => plan.role);
+      state.planless = false;
       if (elements.every((element) => element.isConnected)) {
         remap(elements);
       } else {
@@ -241,19 +245,20 @@
 
   function hush(field) {
     const own = field.getAttribute("autocomplete") ?? "";
-    if (own === "off" || /webauthn/i.test(own)) {
+    globalThis.tesseraCompletes ??= new WeakMap();
+    if (own === "off" || /webauthn/i.test(own) || globalThis.tesseraCompletes.has(field)) {
       return;
     }
-    globalThis.tesseraCompletes ??= new WeakMap();
     globalThis.tesseraCompletes.set(field, own);
     field.setAttribute("autocomplete", "off");
   }
 
   function refresh() {
     const page = tesseraPage("describe");
-    if (page.signature === state.signature) {
-      remap(tesseraPage("elements"));
+    if (page.signature !== state.signature || state.planless) {
+      return false;
     }
+    remap(tesseraPage("elements"));
     return wording(page) === state.judged;
   }
 
@@ -541,7 +546,10 @@
   }
 
   function unfill() {
-    const fields = (globalThis.tesseraFilled?.fields ?? []).filter((field) => field.isConnected);
+    const { fields: filled = [], indexes = [] } = globalThis.tesseraFilled ?? {};
+    const now = tesseraPage("elements");
+    const redrawn = (field, index) => (now[index]?.name === field.name && now[index]?.type === field.type ? now[index] : null);
+    const fields = filled.map((field, place) => (field.isConnected ? field : redrawn(field, indexes[place]))).filter(Boolean);
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
     for (const field of fields) {
       setter.call(field, "");
@@ -643,18 +651,29 @@
     }
     const text = (name, ...values) => extension.i18n.getMessage(name, values);
     const answer = (value) => () => runtime.sendMessage({ op: "prompt-answer", id: message.id, answer: value }).catch(() => {});
+    const lost = { title: text("saveLost"), detail: "", actions: [], millis: ASK_MILLIS };
+    const save = (value) => async () => {
+      try {
+        await runtime.sendMessage({ op: "prompt-answer", id: message.id, answer: value });
+      } catch {
+        notice(lost);
+      }
+    };
     const later = { label: text("notNow"), run: answer("dismiss") };
     const who = [message.username, message.host].filter(Boolean).join(" · ");
     const entry = [message.title, message.username].filter(Boolean).join(" · ");
     const kinds = {
       locked: { title: text("lockedSaveTitle"), detail: who, actions: [{ label: text("unlock"), run: () => answer("unlock")().then((reply) => reply?.error && state.notice === showing && remark(text("unlockFailed"))), primary: true, stay: true }, later], millis: LOCKED_MILLIS },
-      either: { title: text("eitherAsk", message.host, entry), detail: "", actions: [{ label: text("saveNew"), run: answer("save"), primary: true }, { label: text("updatePassword"), run: answer("update") }, later], millis: ASK_MILLIS },
-      save: { title: text("saveAsk"), detail: who, actions: [{ label: text("saveLogin"), run: answer("save"), primary: true }, later, { label: text("neverSite"), run: answer("never") }], millis: ASK_MILLIS },
-      update: { title: text("updateAsk", message.username || message.title || message.host, message.host), detail: message.host.startsWith(message.title) ? "" : message.title, actions: [{ label: text("updatePassword"), run: answer("update"), primary: true }, later], millis: ASK_MILLIS },
+      either: { title: text("eitherAsk", message.host, entry), detail: "", actions: [{ label: text("saveNew"), run: save("save"), primary: true }, { label: text("updatePassword"), run: save("update") }, later], millis: ASK_MILLIS },
+      save: { title: text("saveAsk"), detail: who, actions: [{ label: text("saveLogin"), run: save("save"), primary: true }, later, { label: text("neverSite"), run: answer("never") }], millis: ASK_MILLIS },
+      update: { title: text("updateAsk", message.username || message.title || message.host, message.host), detail: message.host.startsWith(message.title) ? "" : message.title, actions: [{ label: text("updatePassword"), run: save("update"), primary: true }, later], millis: ASK_MILLIS },
       created: { title: text("savedTitle"), detail: entry, actions: message.saved ? [{ label: text("undoFill"), run: answer("undo") }] : [], millis: NOTICE_MILLIS },
       updated: { title: text("updatedTitle"), detail: entry, actions: [], millis: NOTICE_MILLIS },
       added: { title: text("addedTitle"), detail: entry, actions: [], millis: NOTICE_MILLIS },
     };
+    if (["created", "updated", "added"].includes(message.prompt)) {
+      tell({ op: "menu-refresh" });
+    }
     const shown = kinds[message.prompt];
     if (!shown) {
       return;
@@ -835,6 +854,7 @@
       return;
     }
     wake();
+    listenAround(target);
     activated(target);
     gesture.target = target;
     gesture.at = performance.now();
@@ -860,10 +880,12 @@
     }
     wake();
     if (event.key === "Tab") {
+      listenAround(event.composedPath()[0]);
       gesture.tabbed = performance.now();
       return;
     }
     const at = event.composedPath()[0];
+    listenAround(at);
     if ((event.key === "Enter" || event.key === " ") && at.localName !== "input" && at.localName !== "textarea" && !at.isContentEditable) {
       activated(at);
     }

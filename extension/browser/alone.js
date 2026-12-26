@@ -1,6 +1,7 @@
 "use strict";
 
 const ALONE = { permissions: ["privacy"] };
+const HOLDS_CARDS = extension.runtime.getURL("").startsWith("chrome-extension:");
 const MINE = new Set(["controllable_by_this_extension", "controlled_by_this_extension"]);
 
 function savingSettings() {

@@ -1,7 +1,7 @@
 "use strict";
 
 const ASK_MILLIS = 2000;
-const TOLD = { done: "aloneDone", blocked: "aloneBlocked" };
+const TOLD = { done: HOLDS_CARDS ? "aloneDoneCards" : "aloneDone", blocked: "aloneBlocked" };
 let shown = "";
 
 function present(state, draw) {
@@ -20,7 +20,7 @@ function connected(told, browser) {
 
 async function offerAlone() {
   const browser = await browserName();
-  const area = showState("alone", browser);
+  const area = showState(HOLDS_CARDS ? "aloneCards" : "alone", browser);
   const take = element("button", "primary", text("aloneYes"));
   const later = element("button", "quiet", text("notNow"));
   for (const button of [take, later]) {

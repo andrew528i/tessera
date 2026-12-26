@@ -6,6 +6,8 @@ The Tessera extension fills saved logins and cards and signs in with passkeys in
 
 In Tessera Desktop open Settings > Browsers and press **Add to Firefox**. Firefox asks once whether to add the extension. Then a page opens and shows a six-digit code and Tessera Desktop asks "Allow this browser?" with the same code and the browser's name (unlock Tessera Desktop if it is locked; when its window is closed, a notification brings the request forward). Allow it only if the codes match. After that the browser is paired; Tessera Desktop lists paired browsers in Settings, where you can remove one at any time. Until a browser is paired, Tessera answers nothing to it: no logins, no search, no cards.
 
+Browsers save passwords too, and their own suggestions are drawn over Tessera's menu. The same page therefore offers **Let Tessera do it alone**: the browser asks for the permission to change privacy settings, and Tessera switches off only the browser's offer to save passwords and, in Brave and other Chromium browsers, to save and fill cards. What the browser already holds stays in it. Removing the extension gives the setting back. If you chose **Not now**, the switch is in the browser's own settings. Until you decide, the Tessera button shows the same step at the bottom.
+
 ## Using it
 
 - **Toolbar popup:** click the Tessera button or press **Ctrl+Shift+L** in Firefox or **Alt+Shift+T** in Brave and other Chromium browsers (change them in `about:addons` > Manage Extension Shortcuts or `brave://extensions/shortcuts`). In a login field, Alt+Down opens Tessera's menu from the keyboard. The popup shows whether Tessera is unlocked, puts the logins of the current site first ("Suggested for ...") and searches all your logins as you type. Enter fills the selected login; the arrow keys move; each row also copies the username, the password or the one-time code. Copied values leave the clipboard after 15 seconds if they are still there (not if you quit the browser before that).
@@ -107,7 +109,7 @@ For development, or until the extension is in their store:
 
 ## When something does not work
 
-- No menu under a field: the browser is not paired yet, no saved login matches this site, the window is private and the browser keeps extensions out of private windows, or (for cards) the page is not https. Open the Tessera button to see which.
+- No menu under a field: no saved login matches this site, the window is private and the browser keeps extensions out of private windows, or (for cards) the page is not https. Open the Tessera button to see which.
 - "Tessera can't be reached": open Tessera Desktop once on this computer, it connects the browser. The browser needs no restart.
 - "The Tessera daemon is not running": start the daemon (`services.tessera` on NixOS).
 - "Tessera needs an update": the daemon is older than the extension.

@@ -22,6 +22,7 @@ const STATES = {
   missing: ["alert", "missingTitle", "missingBody", true],
   outdated: ["alert", "outdatedTitle", "outdatedBody"],
   alone: ["key", "aloneTitle", "aloneBody"],
+  aloneCards: ["key", "aloneTitle", "aloneBodyCards"],
   connected: ["check", "connectedTitle", "connectedBody"],
   busy: ["clock", "busyTitle", "busyBody"],
   unpaired: ["lock", "unpairedTitle", "unpairedBody"],

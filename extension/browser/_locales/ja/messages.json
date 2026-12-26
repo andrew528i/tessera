@@ -499,6 +499,25 @@
       }
     }
   },
+  "aloneBodyCards": {
+    "message": "$VALUE$ にもパスワードとカードを保存する機能があり、その候補が Tessera の候補を隠してしまいます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "$VALUE$ はパスワードとカードの保存、カードの入力を提案しなくなりました。保存済みのものはそのまま残り、パスワードは Tessera に取り込めます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "保存されませんでした。拡張機能が再起動したため、もう一度ログインしてください。"
+  },
   "saveLogin": {
     "message": "保存"
   },

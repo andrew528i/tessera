@@ -499,6 +499,25 @@
       }
     }
   },
+  "aloneBodyCards": {
+    "message": "$VALUE$ bietet auch an, Passwörter und Karten zu speichern, und verdeckt mit seinen Vorschlägen die von Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "$VALUE$ bietet nicht mehr an, Passwörter und Karten zu speichern oder Karten auszufüllen. Gespeichertes bleibt dort, und Tessera kann die Passwörter importieren.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "Nicht gespeichert. Die Erweiterung wurde gerade neu gestartet, bitte melden Sie sich noch einmal an."
+  },
   "saveLogin": {
     "message": "Speichern"
   },

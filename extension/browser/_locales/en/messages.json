@@ -499,6 +499,25 @@
       }
     }
   },
+  "aloneBodyCards": {
+    "message": "$VALUE$ also offers to save passwords and cards, and its suggestions cover Tessera’s.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "$VALUE$ no longer offers to save passwords, or to save and fill cards. What it has stays there, and Tessera can import the passwords.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "Not saved. The extension was just restarted, please sign in once more."
+  },
   "saveLogin": {
     "message": "Save"
   },

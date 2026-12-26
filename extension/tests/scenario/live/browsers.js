@@ -10,6 +10,7 @@ const { inlineView, menuView } = require("./inline.js");
 const CHROMIUM_ID = "fmjicmdijbdlkanalofapibkigndflbh";
 const FIREFOX_ID = "tessera@panzer.dev";
 const HOST = "dev.panzer.tessera";
+const RECEIPT_MILLIS = 3000;
 const KEYS = { ArrowDown: ["\ue015", 40], ArrowUp: ["\ue013", 38], Enter: ["\ue007", 13], Escape: ["\ue00c", 27], Tab: ["\ue004", 9] };
 const pause = (millis) => new Promise((done) => setTimeout(done, millis));
 
@@ -320,7 +321,7 @@ class Chromium {
 
   async click(x, y) {
     for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
-      await this.session.call("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+      await Promise.race([this.session.call("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }), pause(RECEIPT_MILLIS)]);
     }
   }
 

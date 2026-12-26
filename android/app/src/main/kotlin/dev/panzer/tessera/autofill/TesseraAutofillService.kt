@@ -121,6 +121,7 @@ class TesseraAutofillService : AutofillService() {
             scope.launch {
                 runCatching { TesseraApplication.of(this@TesseraAutofillService).vault.noteGeneratedUsername(form.target.domain, form.target.packageName, name) }
                     .onFailure { Diagnostics.log("autofill", "could not note the login of a generated password", it) }
+                runCatching { nameSaved(form.target, name) }.onFailure { Diagnostics.log("autofill", "could not add the login to a saved sign-up", it) }
             }
         }
         if (form.empty) {
@@ -139,6 +140,15 @@ class TesseraAutofillService : AutofillService() {
             callback.onSuccess(response)
         }
         cancellation.setOnCancelListener { job.cancel() }
+    }
+
+    private suspend fun nameSaved(target: Target, name: String) {
+        val saved = PendingGenerated.saved(target) ?: return
+        val vault = TesseraApplication.of(this).vault
+        val entry = vault.entries.value.firstOrNull { it.id == saved.entry && it.username.isNullOrEmpty() } ?: return
+        if (looksLikeOneTimeCode(name) || !vault.isUnlockedFor(target)) return
+        vault.update(entry.id, listOf(FieldValue(USERNAME, name.trim(), false)), entry.groupId)
+        ConfirmedSaves.note(target, name, saved.password)
     }
 
     private fun sample(request: FillRequest, context: FillContext): FillResponse? {
@@ -396,7 +406,8 @@ class TesseraAutofillService : AutofillService() {
         val password = (form.fresh.firstOrNull() ?: form.passwords.firstOrNull()) ?: return null
         if (form.usernames.isEmpty() && form.numeric) return null
         val value = form.password
-        if (!value.isNullOrEmpty() && ConfirmedSaves.any(form.target, value)) {
+        val nameless = PendingGenerated.saved(form.target)?.let { it.password == value && ConfirmedSaves.anonymous(form.target, it.password) } == true
+        if (!value.isNullOrEmpty() && !nameless && ConfirmedSaves.any(form.target, value)) {
             Diagnostics.log("autofill", "save skipped: this login was saved a moment ago")
             return null
         }

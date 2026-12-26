@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import android.os.Build
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,6 +36,8 @@ class AutofillSaveTest {
     private val plain = "$target/dev.panzer.tessera.PlainKeyboard"
     private var keyboard = ""
     private var generatedBefore: Set<String> = emptySet()
+
+    private val atOnce = Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA
 
     private fun shell(command: String) = device.executeShellCommand(command)
 
@@ -134,7 +137,7 @@ class AutofillSaveTest {
         while (true) {
             val system = device.findObject(By.res("android", "autofill_save_yes"))
             if (system != null && onScreen(system.visibleBounds)) {
-                system.click()
+                settled(device, By.res("android", "autofill_save_yes"), 3_000)?.click()
                 device.wait(Until.gone(By.res("android", "autofill_save_yes")), 5_000)
                 continue
             }
@@ -154,6 +157,16 @@ class AutofillSaveTest {
             Thread.sleep(100)
         }
         confirmSave(login, edit, action, primary)
+    }
+
+    private fun holding(password: String) = app.vault.entries.value.filter { secret(it.id) == password }
+
+    private fun keptSafely(password: String) = app.generated.load().any { it.password == password } || holding(password).isNotEmpty()
+
+    private fun confirmSignUp(login: String, action: String? = null) {
+        if (!atOnce) return confirmAfterSubmit(login = login, action = action)
+        settled(device, By.res("android", "autofill_save_yes"), 5_000)?.click()
+        assertTrue("a sign-up saved at once is no question any more", !device.wait(Until.hasObject(By.text("Save").pkg(app.packageName)), 1_500))
     }
 
     private fun offerSave() {
@@ -380,9 +393,9 @@ class AutofillSaveTest {
         val made = filledPassword("user@example.com/")
         filled("user@example.com/$made///$made")
         assertTrue("no save sheet while the password is only generated, visible: " + visibleTexts(), !device.wait(Until.hasObject(By.text("Save").pkg(app.packageName)), 800))
-        waitFor("the generated password is kept safely") { app.generated.load().any { it.password == made } }
+        waitFor("the generated password is kept safely") { keptSafely(made) }
         pick("Sign in").click()
-        confirmAfterSubmit(login = "user@example.com")
+        confirmSignUp(login = "user@example.com")
         waitFor("the new login of this app is saved with its username") {
             app.vault.entries.value.any { it.id != gmail && it.username == "user@example.com" && secret(it.id) == made }
         }
@@ -401,7 +414,7 @@ class AutofillSaveTest {
         filled("late@example.com/$made///$made")
         assertTrue("no save sheet before the sign-up is submitted, visible: " + visibleTexts(), !device.wait(Until.hasObject(By.text("Save").pkg(app.packageName)), 800))
         pick("Sign in").click()
-        confirmAfterSubmit(login = "late@example.com", action = app.getString(R.string.autofill_destination_new))
+        confirmSignUp(login = "late@example.com", action = app.getString(R.string.autofill_destination_new))
         waitFor("the login typed on the form joins the saved sign-up") {
             app.vault.entries.value.singleOrNull { it.username == "late@example.com" }?.let { secret(it.id) == made } == true
         }
@@ -711,12 +724,13 @@ class AutofillSaveTest {
         val made = filledPassword("/")
         filled("/$made///$made")
         assertTrue("no save sheet while the password is only generated, visible: " + visibleTexts(), !device.wait(Until.hasObject(By.text("Save").pkg(app.packageName)), 800))
-        waitFor("the generated password is kept safely") { app.generated.load().any { it.password == made } }
+        waitFor("the generated password is kept safely") { keptSafely(made) }
         pick("Sign in").click()
-        confirmAfterSubmit()
+        if (!atOnce) confirmAfterSubmit()
         waitFor("the generated password is saved as a login") {
             app.vault.entries.value.any { it.username.isNullOrEmpty() && secret(it.id) == made }
         }
+        assertEquals("one login holds it", 1, holding(made).size)
         assertTrue("the system does not ask to save the password again", device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 2_000) == null)
         device.pressBack()
     }
@@ -878,8 +892,12 @@ class AutofillSaveTest {
         device.pressBack()
         assertTrue("no save sheet after Back", !device.wait(Until.hasObject(By.text("Save").pkg(app.packageName)), 2_000))
         assertTrue("no system save prompt after Back", !device.wait(Until.hasObject(By.res("android", "autofill_save_yes")), 500))
-        assertTrue("nothing is saved on Back", app.vault.entries.value.none { runBlocking { app.vault.item(it.id) }.fields.any { field -> field.name == "password" && field.value == made } })
-        waitFor("the generated password is kept in the history") { app.generated.load().any { it.password == made } }
+        if (atOnce) {
+            waitFor("a sign-up that was broken off stays as one login") { holding(made).size == 1 }
+        } else {
+            assertTrue("nothing is saved on Back", holding(made).isEmpty())
+            waitFor("the generated password is kept in the history") { app.generated.load().any { it.password == made } }
+        }
     }
 
     @Test
@@ -1000,10 +1018,66 @@ class AutofillSaveTest {
         val made = filledPassword("typed@example.com/")
         filled("typed@example.com/$made///$made")
         pick("Sign in").click()
-        confirmAfterSubmit(login = "typed@example.com")
+        confirmSignUp(login = "typed@example.com")
         waitFor("the login of the typed username is saved") {
             app.vault.entries.value.any { it.username == "typed@example.com" && secret(it.id) == made }
         }
         assertTrue("no login is saved for the earlier username", app.vault.entries.value.none { it.username == "earlier@example.com" })
+    }
+
+    @Test
+    fun aSignUpTriedTwiceOnOneFormLeavesOneLoginWithItsName() {
+        assumeTrue("Android 16 tells when a form was sent, nothing is saved before", atOnce)
+        form("username,password,confirm")
+        field("Password").click()
+        pick("Strong password").click()
+        val first = filledPassword("/")
+        waitFor("the login is there before the form is sent") { holding(first).size == 1 }
+        val entry = holding(first).single().id
+        repeat(2) { stable(By.textStartsWith("•"), "a filled password").clear() }
+        field("Username").click()
+        dismiss()
+        field("Password").click()
+        pick("Strong password").click()
+        filled("/$first///$first")
+        assertEquals("the same chip gives the same password again", listOf(entry), holding(first).map { it.id })
+        stable(By.textStartsWith("filled:"), "the form").click()
+        pick("Strong password").click()
+        waitFor("a password made anew takes the place of the first") { secret(entry) != first }
+        val second = secret(entry)!!
+        waitFor("the form holds it") { filledPassword("/") == second }
+        assertTrue("the first try leaves no login", holding(first).isEmpty())
+        type("Username", "twice@example.com")
+        pick("Sign in").click()
+        confirmSignUp(login = "twice@example.com")
+        waitFor("a name typed later reaches the same login") { app.vault.entries.value.firstOrNull { it.id == entry }?.username == "twice@example.com" }
+        assertEquals(listOf(entry), holding(second).map { it.id })
+        device.pressBack()
+    }
+
+    @Test
+    fun aKnownLoginIsNeverReplacedByAStrongPassword() {
+        assumeTrue("Android 16 tells when a form was sent, nothing is saved before", atOnce)
+        val known = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Known", false),
+                    FieldValue("username", "known@example.com", false),
+                    FieldValue("password", "known-pass-1", true),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                null,
+            )
+        }
+        form("username,password,confirm")
+        field("Password").click()
+        pick("Strong password").click()
+        val made = filledPassword("/")
+        waitFor("the password is kept among the generated ones") { app.generated.load().any { it.password == made } }
+        Thread.sleep(1_000)
+        assertEquals("known-pass-1", secret(known))
+        assertTrue("and in no login", holding(made).isEmpty())
+        device.pressBack()
     }
 }

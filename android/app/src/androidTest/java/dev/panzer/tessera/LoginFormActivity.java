@@ -95,6 +95,7 @@ public class LoginFormActivity extends Activity {
         }
         TextView echo = new TextView(this);
         echo.setText("filled: ///");
+        echo.setOnClickListener(view -> getSystemService(AutofillManager.class).requestAutofill(password));
         TextWatcher watcher = new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence text, int start, int count, int after) {

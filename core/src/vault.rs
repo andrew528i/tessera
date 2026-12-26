@@ -3853,11 +3853,12 @@ fn save_in_batch(
         };
         let existing_item = batch.load(clash)?;
         let existing_candidate = candidate_of(&existing_item);
+        let port = request.target.origin.as_deref().and_then(crate::site::port).map(|port| format!(":{port}")).unwrap_or_default();
         let place = request
             .target
             .domain
             .as_deref()
-            .map(|domain| domain.strip_prefix("www.").unwrap_or(domain).to_owned())
+            .map(|domain| format!("{}{port}", domain.strip_prefix("www.").unwrap_or(domain)))
             .or_else(|| request.target.package.clone());
         let ours = crate::save::belongs(&existing_candidate, &request.target)
             || existing_item.value(field::URLS).is_none_or(|urls| urls.lines().all(|line| line.trim().is_empty()));
@@ -5332,6 +5333,39 @@ mod tests {
         restoring.join().unwrap();
         vault.invalidate();
         assert_eq!(vault.entries().unwrap().iter().map(|item| item.id).collect::<Vec<_>>(), [id]);
+    }
+
+    #[test]
+    fn a_login_of_another_port_is_never_updated() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let fields = [Change::set(field::TITLE, "Router"), Change::set(field::USERNAME, "admin"), Change::secret(field::PASSWORD, "router-secret"), Change::set(field::URLS, "http://192.168.1.5:9090")];
+        let router = vault.create_item(Kind::Login, &fields).unwrap();
+        let request = SaveRequest {
+            target: save::Target { domain: Some("192.168.1.5".into()), origin: Some("http://192.168.1.5:8080".into()), ..save::Target::default() },
+            title: "192.168.1.5".into(),
+            username: Some("admin".into()),
+            password: Zeroizing::new("camera-secret".into()),
+            current: None,
+            signup: false,
+            changing: false,
+            picked: None,
+            as_new: false,
+            group: None,
+            update: None,
+            id: None,
+        };
+        let outcome = vault.save_login(&request).unwrap();
+        assert!(outcome.created(), "{outcome:?}");
+        assert_eq!(vault.item(router).unwrap().value(field::PASSWORD), Some("router-secret"));
+        assert!(!vault.save_login(&request).unwrap().created(), "the same page finds its own login again");
+        for port in ["", ":8081", ":8082"] {
+            let mut next = request.clone();
+            next.target.origin = Some(format!("http://192.168.1.5{port}"));
+            assert!(vault.save_login(&next).unwrap().created(), "every service of one computer gets its own login: {port}");
+        }
+        assert_eq!(vault.entries().unwrap().len(), 5);
+        assert_eq!(vault.item(router).unwrap().value(field::PASSWORD), Some("router-secret"));
     }
 
     #[test]

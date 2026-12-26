@@ -32,7 +32,7 @@ pub struct Target {
 impl Target {
     pub fn url(&self) -> String {
         let mut urls = Vec::new();
-        if let Some(origin) = &self.origin {
+        if let Some(origin) = self.origin.as_ref().filter(|origin| self.domain.is_none() || !site::origin(origin).is_some_and(|page| page.secure && page.port.is_none())) {
             urls.push(origin.clone());
         } else if let Some(domain) = &self.domain {
             urls.push(format!("https://{}", domain.strip_prefix("www.").unwrap_or(domain)));
@@ -246,7 +246,9 @@ pub fn belongs_urls(urls: &[String], target: &Target) -> bool {
     }
     let domain = target.domain.as_deref().map(str::to_lowercase).map(|domain| domain.strip_prefix("www.").unwrap_or(&domain).to_owned());
     if let Some(domain) = &domain {
-        if hosts(urls).iter().any(|known| base(known) == base(domain)) {
+        let page = target.origin.as_deref().and_then(site::origin);
+        let same_port = |url: &str| page.as_ref().is_none_or(|page| site::port(url) == page.port);
+        if urls.iter().any(|url| site::site(url).is_some_and(|known| known == base(domain)) && same_port(url)) {
             return true;
         }
         if verified_link(&target.verified, &packages_of(urls), domain) || ((!target.via_app || target.package.is_none()) && token_link(urls, domain)) {

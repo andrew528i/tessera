@@ -1101,8 +1101,7 @@ fn page_code(vault: &mut Vault, id: tessera_core::Id) -> Reply {
 
 fn page_save_request(origin: &str, save: PageSaveInput, update: Option<tessera_core::Id>, as_new: bool) -> Result<save::SaveRequest, ApiError> {
     let page = page_origin(origin)?;
-    let plain = page.secure && page.port.is_none();
-    let target = save::Target { domain: Some(page.host.clone()), origin: (!plain).then(|| origin.to_owned()), ..save::Target::default() };
+    let target = save::Target { domain: Some(page.host.clone()), origin: Some(origin.to_owned()), ..save::Target::default() };
     Ok(save::SaveRequest {
         target,
         title: page.host.strip_prefix("www.").unwrap_or(&page.host).to_owned(),

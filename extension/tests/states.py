@@ -82,6 +82,8 @@ def main():
         walk.click("username")
         view = walk.seen()
         walk.check("a page open while the daemon stops says so on a click", view and view["state"] == "not_running", view)
+        words = b().system("return document.querySelector('tessera-inline').openOrClosedShadowRoot.querySelector('iframe').contentDocument.getElementById('state').textContent;") if walk.arguments.browser == "firefox" else None
+        walk.check("it tells what to do on this system", words is None or english("notRunningBodyLinux") in words and "daemon" not in words, words)
         b().open(LOGIN)
         walk.click("username")
         view = walk.seen()

@@ -194,10 +194,16 @@
     "message": "Откройте Tessera на этом компьютере один раз и вернитесь сюда. Если не помогло, поможет руководство."
   },
   "notRunningTitle": {
-    "message": "Демон Tessera не запущен"
+    "message": "Tessera не запущена"
   },
-  "notRunningBody": {
-    "message": "Запустите демон Tessera на этом компьютере, как описано в руководстве, и откройте это окно снова."
+  "notRunningBodyWindows": {
+    "message": "Откройте Tessera из меню «Пуск» и вернитесь сюда."
+  },
+  "notRunningBodyMac": {
+    "message": "Откройте Tessera из папки «Программы» и вернитесь сюда."
+  },
+  "notRunningBodyLinux": {
+    "message": "Откройте Tessera из меню программ и вернитесь сюда. Если не помогло, перезагрузите компьютер."
   },
   "noVaultTitle": {
     "message": "Tessera ещё не настроена"

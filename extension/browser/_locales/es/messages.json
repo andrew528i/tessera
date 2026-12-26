@@ -194,10 +194,16 @@
     "message": "Abre Tessera una vez en este ordenador y vuelve aquí. Si sigue igual, la guía te ayudará."
   },
   "notRunningTitle": {
-    "message": "El demonio Tessera no se está ejecutando"
+    "message": "Tessera no está abierto"
   },
-  "notRunningBody": {
-    "message": "Inicia el demonio Tessera en este ordenador como indica la guía y vuelve a abrir esto."
+  "notRunningBodyWindows": {
+    "message": "Abre Tessera desde el menú Inicio y vuelve aquí."
+  },
+  "notRunningBodyMac": {
+    "message": "Abre Tessera desde Aplicaciones y vuelve aquí."
+  },
+  "notRunningBodyLinux": {
+    "message": "Abre Tessera desde el menú de programas y vuelve aquí. Si sigue igual, reinicia el ordenador."
   },
   "noVaultTitle": {
     "message": "Tessera aún no está configurado"

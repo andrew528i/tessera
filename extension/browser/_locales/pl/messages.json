@@ -194,10 +194,16 @@
     "message": "Otwórz raz aplikację Tessera na tym komputerze i wróć tutaj. Jeśli to nie pomoże, zajrzyj do przewodnika."
   },
   "notRunningTitle": {
-    "message": "Demon Tessera nie jest uruchomiony"
+    "message": "Tessera nie jest uruchomiona"
   },
-  "notRunningBody": {
-    "message": "Uruchom demona Tessera na tym komputerze zgodnie z przewodnikiem, a potem otwórz to ponownie."
+  "notRunningBodyWindows": {
+    "message": "Otwórz aplikację Tessera z menu Start i wróć tutaj."
+  },
+  "notRunningBodyMac": {
+    "message": "Otwórz aplikację Tessera z folderu Aplikacje i wróć tutaj."
+  },
+  "notRunningBodyLinux": {
+    "message": "Otwórz aplikację Tessera z menu programów i wróć tutaj. Jeśli to nie pomoże, uruchom komputer ponownie."
   },
   "noVaultTitle": {
     "message": "Tessera nie jest jeszcze skonfigurowana"

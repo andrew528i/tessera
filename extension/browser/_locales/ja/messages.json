@@ -194,10 +194,16 @@
     "message": "このコンピューターで Tessera を一度開いてから、ここに戻ってください。変わらない場合はガイドをご覧ください。"
   },
   "notRunningTitle": {
-    "message": "Tessera デーモンが実行されていません"
+    "message": "Tessera が起動していません"
   },
-  "notRunningBody": {
-    "message": "ガイドに従ってこのコンピューターで Tessera デーモンを起動してから、もう一度開いてください。"
+  "notRunningBodyWindows": {
+    "message": "スタートメニューから Tessera を開いて、ここに戻ってください。"
+  },
+  "notRunningBodyMac": {
+    "message": "「アプリケーション」から Tessera を開いて、ここに戻ってください。"
+  },
+  "notRunningBodyLinux": {
+    "message": "アプリのメニューから Tessera を開いて、ここに戻ってください。変わらない場合はコンピューターを再起動してください。"
   },
   "noVaultTitle": {
     "message": "Tessera はまだ設定されていません"

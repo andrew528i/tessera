@@ -14,11 +14,12 @@ const PATHS = {
   spark: "M8 2v3M8 11v3M2 8h3M11 8h3M3.8 3.8l2 2M10.2 10.2l2 2M12.2 3.8l-2 2M5.8 10.2l-2 2",
   card: "M2.5 4h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM1.5 6.5h13M4 9.5h3",
 };
+const SYSTEM = /^Win/.test(navigator.platform) ? "Windows" : /^Mac/.test(navigator.platform) ? "Mac" : "Linux";
 const STATES = {
   loading: ["search", "loadingTitle", null],
   locked: ["lock", "lockedTitle", "lockedBody"],
   no_vault: ["lock", "noVaultTitle", "noVaultBody"],
-  not_running: ["alert", "notRunningTitle", "notRunningBody", true],
+  not_running: ["alert", "notRunningTitle", `notRunningBody${SYSTEM}`, true],
   missing: ["alert", "missingTitle", "missingBody", true],
   outdated: ["alert", "outdatedTitle", "outdatedBody"],
   alone: ["key", "aloneTitle", "aloneBody"],

@@ -194,10 +194,16 @@
     "message": "Öffnen Sie Tessera einmal auf diesem Computer und kommen Sie dann hierher zurück. Bleibt es dabei, hilft die Anleitung."
   },
   "notRunningTitle": {
-    "message": "Der Tessera-Daemon läuft nicht"
+    "message": "Tessera läuft nicht"
   },
-  "notRunningBody": {
-    "message": "Starten Sie den Tessera-Daemon auf diesem Computer wie in der Anleitung beschrieben und öffnen Sie dies dann erneut."
+  "notRunningBodyWindows": {
+    "message": "Öffnen Sie Tessera über das Startmenü und kommen Sie dann hierher zurück."
+  },
+  "notRunningBodyMac": {
+    "message": "Öffnen Sie Tessera im Ordner „Programme“ und kommen Sie dann hierher zurück."
+  },
+  "notRunningBodyLinux": {
+    "message": "Öffnen Sie Tessera über das Programmmenü und kommen Sie dann hierher zurück. Bleibt es dabei, starten Sie den Computer neu."
   },
   "noVaultTitle": {
     "message": "Tessera ist noch nicht eingerichtet"

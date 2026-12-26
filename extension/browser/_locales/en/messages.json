@@ -194,10 +194,16 @@
     "message": "Open Tessera on this computer once, then come back here. If this stays, the guide helps."
   },
   "notRunningTitle": {
-    "message": "The Tessera daemon is not running"
+    "message": "Tessera is not running"
   },
-  "notRunningBody": {
-    "message": "Start the Tessera daemon on this computer as the guide describes, then open this again."
+  "notRunningBodyWindows": {
+    "message": "Open Tessera from the Start menu, then come back here."
+  },
+  "notRunningBodyMac": {
+    "message": "Open Tessera from Applications, then come back here."
+  },
+  "notRunningBodyLinux": {
+    "message": "Open Tessera from the program menu, then come back here. If this stays, restart the computer."
   },
   "noVaultTitle": {
     "message": "Tessera isn't set up yet"

@@ -3500,11 +3500,6 @@
         <translation>Отменить импорт</translation>
     </message>
     <message>
-        <location line="-87" />
-        <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
-        <translation>Всё в хранилище, включая вложения и прежние версии. Зашифровано вашим мастер-паролем.</translation>
-    </message>
-    <message>
         <location line="+25" />
         <source>Enter your master password to export.</source>
         <translation>Введите мастер-пароль, чтобы экспортировать.</translation>
@@ -3667,6 +3662,18 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: выберите файл для импорта</translation>
+    </message>
+    <message>
+        <source>Have attached files that are not imported, keep the old file: %1</source>
+        <translation>С вложенными файлами, которые не импортируются, сохраните старый файл: %1</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including earlier versions.</source>
+        <translation>Экспорт зашифрован вашим мастер-паролем и содержит всё из хранилища, включая прежние версии.</translation>
+    </message>
+    <message>
+        <source>Everything in the vault, including earlier versions. Encrypted with your master password.</source>
+        <translation>Всё в хранилище, включая прежние версии. Зашифровано вашим мастер-паролем.</translation>
     </message>
     <message>
         <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
@@ -5898,6 +5905,10 @@
     <message>
         <source>This desktop keeps the Super key for its menu, so the shortcut may not open Tessera. Choose one without Super.</source>
         <translation>Эта среда рабочего стола использует клавишу Super для своего меню, поэтому это сочетание может не открыть Tessera. Выберите сочетание без Super.</translation>
+    </message>
+    <message>
+        <source>Cinnamon keeps the Super key for its menu, so this shortcut may not open Tessera. Choose one without Super.</source>
+        <translation>Cinnamon использует клавишу Super для своего меню, поэтому это сочетание может не открыть Tessera. Выберите сочетание без Super.</translation>
     </message>
 </context>
 <context>

@@ -1041,6 +1041,11 @@ OverlayTestCase {
             compare(child(prefix + "Counts").text, "4 logins · 1 card")
             compare(child(prefix + "Fates").text, fates)
         }
+        view.setPreview({ "total": 1, "logins": 1, "warnings": [{ "kind": "lost-attachments", "title": "a" }, { "kind": "lost-icons", "title": "a" }], "rows": [row("a", "new")] })
+        const kept = "Have attached files that are not imported, keep the old file: 1"
+        compare(child("importPreviewFates").text, kept)
+        view.stage = "placement"
+        settle()
         const button = child("importConfirmButton")
         const last = child("importPlaceNone")
         verify(button.mapToItem(view, 0, 0).y - last.mapToItem(view, 0, last.height).y >= 12, "the button stands apart from the choices")

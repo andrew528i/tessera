@@ -3496,11 +3496,6 @@
         <translation>Import rückgängig machen</translation>
     </message>
     <message>
-        <location line="-87" />
-        <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
-        <translation>Alles im Tresor, einschließlich Anhänge und früherer Versionen. Mit Ihrem Hauptpasswort verschlüsselt.</translation>
-    </message>
-    <message>
         <location line="+25" />
         <source>Enter your master password to export.</source>
         <translation>Geben Sie Ihr Hauptpasswort ein, um zu exportieren.</translation>
@@ -3663,6 +3658,18 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: Datei zum Importieren wählen</translation>
+    </message>
+    <message>
+        <source>Have attached files that are not imported, keep the old file: %1</source>
+        <translation>Haben angehängte Dateien, die nicht importiert werden, bewahren Sie die alte Datei auf: %1</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including earlier versions.</source>
+        <translation>Ein Export ist mit Ihrem Master-Passwort verschlüsselt und enthält alles im Tresor, auch frühere Versionen.</translation>
+    </message>
+    <message>
+        <source>Everything in the vault, including earlier versions. Encrypted with your master password.</source>
+        <translation>Alles im Tresor, auch frühere Versionen. Verschlüsselt mit Ihrem Master-Passwort.</translation>
     </message>
     <message>
         <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
@@ -5893,6 +5900,10 @@
     <message>
         <source>This desktop keeps the Super key for its menu, so the shortcut may not open Tessera. Choose one without Super.</source>
         <translation>Diese Arbeitsumgebung nutzt die Super-Taste für ihr Menü, daher öffnet das Kürzel Tessera möglicherweise nicht. Wählen Sie eines ohne Super.</translation>
+    </message>
+    <message>
+        <source>Cinnamon keeps the Super key for its menu, so this shortcut may not open Tessera. Choose one without Super.</source>
+        <translation>Cinnamon nutzt die Super-Taste für sein Menü, daher öffnet dieses Kürzel Tessera möglicherweise nicht. Wählen Sie eines ohne Super.</translation>
     </message>
 </context>
 <context>

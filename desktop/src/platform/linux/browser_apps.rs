@@ -43,8 +43,8 @@ const BROWSERS: [Browser; 7] = [
         name: "LibreWolf",
         engine: Engine::Firefox,
         programs: &["librewolf"],
-        folders: &[".librewolf"],
-        profiles: &[".librewolf"],
+        folders: &[".librewolf", ".config/librewolf/librewolf"],
+        profiles: &[".librewolf", ".config/librewolf/librewolf"],
         helpers: &[".librewolf/native-messaging-hosts"],
         flatpak: "io.gitlab.librewolf-community",
         snap: "librewolf",
@@ -295,6 +295,12 @@ mod tests {
         assert_eq!(named(&system, ".config/mozilla/native-messaging-hosts"), path, "newer Firefox versions keep their files here");
         assert_eq!(named(&system, ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts"), path);
         assert!(!system.home.join(".config/chromium").exists(), "a browser nobody installed gets no folder");
+        fs::create_dir_all(system.home.join(".config/librewolf/native-messaging-hosts")).unwrap();
+        system.connect(&helper).unwrap();
+        assert_eq!(named(&system, ".librewolf/native-messaging-hosts"), None, "a folder left by the desktop is not a browser");
+        fs::create_dir_all(system.home.join(".config/librewolf/librewolf")).unwrap();
+        system.connect(&helper).unwrap();
+        assert_eq!(named(&system, ".librewolf/native-messaging-hosts"), path, "LibreWolf keeps profiles in the new folder and looks for helpers in the old one");
         program(&root.path().join("usr/bin/chromium"));
         system.connect(&helper).unwrap();
         assert_eq!(named(&system, ".config/chromium/NativeMessagingHosts"), path, "a browser installed later is found the next time");

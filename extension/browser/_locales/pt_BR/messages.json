@@ -365,7 +365,7 @@
     "message": "Este navegador não está pareado"
   },
   "unpairedBody": {
-    "message": "Abra o Tessera pelo botão da barra de ferramentas para pareá-lo."
+    "message": "Conecte-o e seus logins aparecerão aqui."
   },
   "outdatedTitle": {
     "message": "O Tessera precisa ser atualizado"
@@ -446,6 +446,77 @@
   },
   "connectedBody": {
     "message": "Clique em um campo de login em qualquer site e o Tessera oferece seus logins. Você pode fechar esta página."
+  },
+  "aloneTitle": {
+    "message": "Só mais um passo"
+  },
+  "aloneBody": {
+    "message": "O $VALUE$ também oferece salvar senhas, e as sugestões dele cobrem as do Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneYes": {
+    "message": "Usar só o Tessera"
+  },
+  "aloneDone": {
+    "message": "O $VALUE$ não oferece mais salvar senhas. As que ele tem continuam lá, e o Tessera pode importá-las.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBlocked": {
+    "message": "Sua organização ou outra extensão controla como o $VALUE$ salva senhas, então ele continuará oferecendo.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneRow": {
+    "message": "As sugestões do $VALUE$ cobrem as do Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneGo": {
+    "message": "Mudar isso"
+  },
+  "connect": {
+    "message": "Conectar"
+  },
+  "aloneAsks": {
+    "message": "O $VALUE$ perguntará sobre as configurações de privacidade. É só sobre o que o $VALUE$ oferece salvar, o Tessera não muda mais nada.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBodyCards": {
+    "message": "O $VALUE$ também oferece salvar senhas e cartões, e as sugestões dele cobrem as do Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "O $VALUE$ não oferece mais salvar senhas nem salvar ou preencher cartões. O que ele tem continua lá, e o Tessera pode importar as senhas.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "Não foi salvo. A extensão acabou de reiniciar, entre mais uma vez."
   },
   "saveLogin": {
     "message": "Salvar"

@@ -365,7 +365,7 @@
     "message": "Этот браузер не подключён"
   },
   "unpairedBody": {
-    "message": "Откройте Tessera кнопкой на панели инструментов, чтобы подключить его."
+    "message": "Подключите его, и ваши логины появятся здесь."
   },
   "outdatedTitle": {
     "message": "Tessera нужно обновить"
@@ -446,6 +446,77 @@
   },
   "connectedBody": {
     "message": "Щёлкните поле входа на любом сайте, и Tessera предложит ваши логины. Эту страницу можно закрыть."
+  },
+  "aloneTitle": {
+    "message": "Ещё один шаг"
+  },
+  "aloneBody": {
+    "message": "$VALUE$ тоже предлагает сохранять пароли и закрывает подсказки Tessera своими.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneYes": {
+    "message": "Оставить только Tessera"
+  },
+  "aloneDone": {
+    "message": "$VALUE$ больше не предлагает сохранять пароли. Уже сохранённые остаются там, Tessera может их импортировать.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBlocked": {
+    "message": "Сохранением паролей в $VALUE$ управляет ваша организация или другое расширение, поэтому предложения останутся.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneRow": {
+    "message": "$VALUE$ закрывает подсказки Tessera своими.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneGo": {
+    "message": "Изменить"
+  },
+  "connect": {
+    "message": "Подключить"
+  },
+  "aloneAsks": {
+    "message": "$VALUE$ спросит про настройки приватности. Речь только о том, что $VALUE$ предлагает сохранять, больше Tessera ничего не меняет.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBodyCards": {
+    "message": "$VALUE$ тоже предлагает сохранять пароли и карты и закрывает подсказки Tessera своими.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "$VALUE$ больше не предлагает сохранять пароли, а карты не сохраняет и не подставляет. Уже сохранённое остаётся там, пароли Tessera может импортировать.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "Не сохранено. Расширение только что перезапустилось, войдите ещё раз."
   },
   "saveLogin": {
     "message": "Сохранить"

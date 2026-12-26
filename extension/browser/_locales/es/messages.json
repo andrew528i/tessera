@@ -365,7 +365,7 @@
     "message": "Este navegador no está vinculado"
   },
   "unpairedBody": {
-    "message": "Abre Tessera desde el botón de la barra de herramientas para vincularlo."
+    "message": "Conéctalo y tus inicios de sesión aparecerán aquí."
   },
   "outdatedTitle": {
     "message": "Tessera necesita una actualización"
@@ -446,6 +446,77 @@
   },
   "connectedBody": {
     "message": "Haz clic en un campo de inicio de sesión de cualquier sitio web y Tessera te ofrecerá tus datos. Puedes cerrar esta página."
+  },
+  "aloneTitle": {
+    "message": "Un paso más"
+  },
+  "aloneBody": {
+    "message": "$VALUE$ también ofrece guardar contraseñas y sus sugerencias tapan las de Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneYes": {
+    "message": "Usar solo Tessera"
+  },
+  "aloneDone": {
+    "message": "$VALUE$ ya no ofrece guardar contraseñas. Las que tiene siguen ahí y Tessera puede importarlas.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBlocked": {
+    "message": "Tu organización u otra extensión controla cómo guarda contraseñas $VALUE$, así que seguirá ofreciéndolo.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneRow": {
+    "message": "Las sugerencias de $VALUE$ tapan las de Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneGo": {
+    "message": "Cambiarlo"
+  },
+  "connect": {
+    "message": "Conectar"
+  },
+  "aloneAsks": {
+    "message": "$VALUE$ preguntará entonces por los ajustes de privacidad. Solo afecta a lo que $VALUE$ ofrece guardar, Tessera no cambia nada más.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBodyCards": {
+    "message": "$VALUE$ también ofrece guardar contraseñas y tarjetas, y sus sugerencias tapan las de Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "$VALUE$ ya no ofrece guardar contraseñas ni guardar o rellenar tarjetas. Lo que tiene sigue ahí y Tessera puede importar las contraseñas.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "No se ha guardado. La extensión acaba de reiniciarse, inicia sesión otra vez."
   },
   "saveLogin": {
     "message": "Guardar"

@@ -111,7 +111,7 @@ Item {
     function browserStep() {
         if (extension !== null && extension.state === "installed") {
             const waiting = extension.browsers.indexOf(askedBrowser) >= 0
-            return { "title": qsTr("Connect your browser"), "detail": waiting ? qsTr("Added, waiting for you to allow it.") : qsTr("The Tessera extension is in %1. Open it from the browser’s toolbar to connect it.").arg(extension.browsers.join(", ")), "action": qsTr("Connect") }
+            return { "title": qsTr("Connect your browser"), "detail": waiting ? qsTr("Added, waiting for you to allow it.") : qsTr("The Tessera extension is in %1. Click the puzzle piece in the browser’s toolbar and open Tessera to connect.").arg(extension.browsers.join(", ")), "action": qsTr("Connect") }
         }
         if (addable === null) {
             return { "title": qsTr("Fill passwords in your browser"), "detail": qsTr("With the Tessera extension."), "action": qsTr("Set up") }

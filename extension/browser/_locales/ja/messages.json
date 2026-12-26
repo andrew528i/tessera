@@ -365,7 +365,7 @@
     "message": "このブラウザーはペアリングされていません"
   },
   "unpairedBody": {
-    "message": "ツールバーのボタンから Tessera を開いてペアリングしてください。"
+    "message": "接続すると、ここにログインが表示されます。"
   },
   "outdatedTitle": {
     "message": "Tessera の更新が必要です"
@@ -446,6 +446,77 @@
   },
   "connectedBody": {
     "message": "ウェブサイトのログイン欄をクリックすると、Tessera がログインを候補に表示します。このページは閉じてかまいません。"
+  },
+  "aloneTitle": {
+    "message": "あと一歩です"
+  },
+  "aloneBody": {
+    "message": "$VALUE$ にもパスワードを保存する機能があり、その候補が Tessera の候補を隠してしまいます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneYes": {
+    "message": "Tessera だけを使う"
+  },
+  "aloneDone": {
+    "message": "$VALUE$ はパスワードの保存を提案しなくなりました。保存済みのものはそのまま残り、Tessera に取り込めます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBlocked": {
+    "message": "$VALUE$ のパスワード保存は組織または別の拡張機能が管理しているため、今後も提案が表示されます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneRow": {
+    "message": "$VALUE$ の候補が Tessera の候補を隠しています。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneGo": {
+    "message": "変更する"
+  },
+  "connect": {
+    "message": "接続する"
+  },
+  "aloneAsks": {
+    "message": "続いて $VALUE$ がプライバシー設定の変更について確認します。$VALUE$ が保存を提案する機能だけが対象で、Tessera はほかの設定を変更しません。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBodyCards": {
+    "message": "$VALUE$ にもパスワードとカードを保存する機能があり、その候補が Tessera の候補を隠してしまいます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "$VALUE$ はパスワードとカードの保存、カードの入力を提案しなくなりました。保存済みのものはそのまま残り、パスワードは Tessera に取り込めます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "保存されませんでした。拡張機能が再起動したため、もう一度ログインしてください。"
   },
   "saveLogin": {
     "message": "保存"

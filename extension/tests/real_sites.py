@@ -178,6 +178,8 @@ class Chromium:
                 reply = json.loads(self.socket.receive())
             except TimeoutError:
                 raise RuntimeError(f"{method} got no answer") from None
+            if reply.get("method") == "Page.javascriptDialogOpening":
+                self.socket.send(json.dumps({"id": 0, "method": "Page.handleJavaScriptDialog", "params": {"accept": True}}))
             if reply.get("method") in ("Runtime.exceptionThrown", "Log.entryAdded"):
                 self.events.append(json.dumps(reply.get("params"))[:300])
             if reply.get("id") == self.counter:

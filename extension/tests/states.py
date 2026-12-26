@@ -2,7 +2,7 @@
 import argparse
 import time
 
-from walk import FRESH, OTHER, SITE, Walk, options
+from walk import FRESH, OTHER, SITE, Walk, options, wait
 
 LOGIN = SITE + "/login.html"
 
@@ -125,7 +125,51 @@ def main():
         time.sleep(2)
         walk.check("and for the fill", walk.value("password") == "states-Main-1", walk.value("password"))
 
-    walk.run([("unlocked later", unlocked_later), ("locked other fields", locked_other_fields), ("nothing saved", nothing_saved), ("stopped", stopped), ("helper missing", helper_missing), ("asleep", asleep)])
+    def unpaired():
+        prepare()
+        paired = walk.desk.call({"op": "browsers"})
+        for browser in paired:
+            walk.desk.call({"op": "remove-browser", "id": browser["id"]})
+        b().open(LOGIN)
+        walk.click("username")
+        view = walk.seen()
+        walk.shot("unpaired")
+        walk.check("a browser taken off the list says so on a click", view and view["state"] == "unpaired", view)
+        menu = b().menu()
+        b().click(menu["left"] + menu["width"] / 2, menu["top"] + menu["height"] - 32)
+        pending = wait("the pairing request after Connect", lambda: walk.desk.call({"op": "browser-pending"}) or None, 20)
+        walk.desk.call({"op": "browser-answer", "code": pending[0]["code"], "allow": True})
+        walk.check("Connect opens the page that pairs by itself", bool(pending), pending)
+
+    def alone():
+        prepare()
+        b().open(LOGIN)
+        walk.click("username")
+        walk.seen(lambda view: view["rows"])
+        walk.check("the browser's own list is told to stay away from a field Tessera offers for", b().run("return document.getElementById('username').getAttribute('autocomplete');") == "off")
+        if walk.arguments.browser != "firefox":
+            return
+        setting = "return Services.prefs.getBoolPref('signon.rememberSignons');"
+        inside = lambda script: (walk.b.m.context("chrome"), walk.b.m.run(script), walk.b.m.context("content"))[1]
+        host = inside("const extension = WebExtensionPolicy.getByID('tessera@panzer.dev').extension; const { ExtensionPermissions } = ChromeUtils.importESModule('resource://gre/modules/ExtensionPermissions.sys.mjs'); return ExtensionPermissions.add(extension.id, { permissions: ['privacy'], origins: [] }, extension).then(() => extension.uuid);")
+        inside("Services.prefs.setBoolPref('signon.rememberSignons', true); return true;")
+        walk.b.m.call("WebDriver:SwitchToWindow", handle=walk.b.m.call("WebDriver:GetWindowHandle")["value"], focus=True)
+        b().open(f"moz-extension://{host}/welcome.html")
+        walk.click("document.querySelector('#state .primary')")
+        time.sleep(2)
+        walk.check("Let Tessera do it alone turns that off", inside(setting) is False)
+        told = lambda: walk.english("aloneDone").split("$")[-1] in b().run("return document.body.innerText;").replace("\n", " ")
+        try:
+            wait("the end state", lambda: told() or None, 15)
+        except AssertionError:
+            walk.shot("alone stuck")
+        walk.check("and the page says so", told(), b().run("return document.body.innerText;"))
+        b().open(LOGIN)
+        inside("const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs'); return AddonManager.getAddonByID('tessera@panzer.dev').then((addon) => addon.uninstall()).then(() => true);")
+        time.sleep(2)
+        walk.check("removing Tessera gives Firefox its setting back", inside(setting) is True)
+
+    walk.run([("unlocked later", unlocked_later), ("locked other fields", locked_other_fields), ("nothing saved", nothing_saved), ("stopped", stopped), ("helper missing", helper_missing), ("asleep", asleep), ("unpaired", unpaired), ("alone", alone)])
 
 
 if __name__ == "__main__":

@@ -18,6 +18,16 @@
         }
       }
     }).observe(document.documentElement, { childList: true });
+    window.restored = 0;
+    for (const field of document.querySelectorAll("input")) {
+      const own = field.getAttribute("autocomplete");
+      new MutationObserver(() => {
+        if (field.getAttribute("autocomplete") !== own) {
+          window.restored += 1;
+          field.setAttribute("autocomplete", own);
+        }
+      }).observe(field, { attributes: true, attributeFilter: ["autocomplete"] });
+    }
   </script>
 </body>
 </html>

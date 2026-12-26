@@ -177,6 +177,19 @@ def main():
         time.sleep(5)
         walk.check("an answer that comes after the typing does not cover the next field", b().menu() is None, b().menu())
 
+    def restarted():
+        prepare()
+        b().open(OTHER + "/account.html")
+        walk.type_into("username", "restart@example.com")
+        walk.type_into("password", "restart-Secret-1")
+        b().key("Enter")
+        walk.check("the question stands before the extension restarts", walk.asked(english("saveAsk")))
+        b().reload_extension()
+        time.sleep(4)
+        left = b().notice()
+        walk.shot("extension restarted")
+        walk.check("a restarted extension leaves no dead question behind", left is None, left)
+
     def jealous():
         prepare()
         b().open(SITE + "/jealous.html")
@@ -184,6 +197,8 @@ def main():
         time.sleep(3)
         removed = b().run("return window.removed;")
         walk.check("a page that removes what others add is not fought over", removed is not None and removed <= 20, removed)
+        restored = b().run("return window.restored;")
+        walk.check("a page that puts its field hints back is not fought over either", restored is not None and restored <= 2, restored)
         walk.b.open(LOGIN)
         walk.click("username")
         walk.check("and the next page works", listed())
@@ -265,7 +280,7 @@ def main():
         walk.check("and fills", walk.value("password") == "answers-Main-1", walk.value("password"))
 
     background = [("another page", another_page), ("one key", one_key), ("update waits", update_waits)] if walk.arguments.browser == "brave" else []
-    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("other tab", other_tab), ("low field", low_field), ("quick tab", quick_tab), ("show button", show_button), ("framed", framed), ("typing over", typing_over), ("list keys", list_keys), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
+    walk.run([*background, ("restarted", restarted), ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("other tab", other_tab), ("low field", low_field), ("quick tab", quick_tab), ("show button", show_button), ("framed", framed), ("typing over", typing_over), ("list keys", list_keys), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
 
 
 if __name__ == "__main__":

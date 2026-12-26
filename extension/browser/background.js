@@ -12,6 +12,8 @@ const POPUP = extension.runtime.getURL("popup.html");
 const LOGIN_ROLES = new Set(["username", "password", "new_password", "code"]);
 const PROMPT_MILLIS = 2 * 60 * 1000;
 const QUESTIONS = new Set(["save", "either", "update", "locked"]);
+const AWAY_MILLIS = 8000;
+const AWAY_POLL_MILLIS = 500;
 const OLDER = new Set(["invalid", "outdated"]);
 const FOLLOW_MILLIS = 20 * 1000;
 const HELD_MILLIS = 30 * 1000;
@@ -56,7 +58,9 @@ async function signIn(tabId) {
 async function remember(tabId, origin, login, partial) {
   await keep("coded", tabId, null);
   const entry = { id: login.id, username: login.username || null, totp: Boolean(login.totp), partial };
-  await keep("signin", tabId, { origin, entry, name: null, at: Date.now() });
+  const typed = entry.username ? null : await signIn(tabId);
+  const { name = null, opened = null } = typed?.origin === origin ? typed : {};
+  await keep("signin", tabId, { origin, entry, name, opened, at: Date.now() });
 }
 
 async function rememberName(tabId, origin, name, opened) {
@@ -235,21 +239,26 @@ async function neverFor(origin) {
 async function announce(tabId, origin, value, answers = null) {
   const shown = { failed: false, ...value, answers, id: crypto.randomUUID(), origin, host: new URL(origin).host, at: Date.now() };
   const open = await session("prompt", tabId);
-  if (open && open.id !== answers && QUESTIONS.has(open.kind) && !QUESTIONS.has(shown.kind) && Date.now() - open.at < PROMPT_MILLIS) {
+  if (open && open.id !== answers && QUESTIONS.has(open.kind) && !QUESTIONS.has(shown.kind) && Date.now() - (open.again ?? open.at) < PROMPT_MILLIS) {
     showPrompt(tabId, shown);
     return;
   }
   await keep("prompt", tabId, shown);
   showPrompt(tabId, shown);
+  forgetLater(tabId, shown.id);
+}
+
+function forgetLater(tabId, id) {
   setTimeout(async () => {
-    if ((await session("prompt", tabId))?.id === shown.id) {
+    const kept = await session("prompt", tabId);
+    if (kept?.id === id && Date.now() - (kept.again ?? kept.at) >= PROMPT_MILLIS) {
       await keep("prompt", tabId, null);
     }
   }, PROMPT_MILLIS);
 }
 
 function showPrompt(tabId, shown) {
-  const { save, next, ...visible } = shown;
+  const { save, next, again, ...visible } = shown;
   extension.tabs.sendMessage(tabId, { ...visible, op: "prompt", prompt: visible.kind }, { frameId: 0 }).catch(() => {});
 }
 
@@ -269,13 +278,23 @@ function submitted(message, sender) {
   return inTurn(sender.tab.id, () => judgeSubmission(message, sender));
 }
 
+async function askPatiently(request) {
+  const until = Date.now() + AWAY_MILLIS;
+  let reply = await ask(request);
+  while (reply.error === "not_running" && Date.now() < until) {
+    await pause(AWAY_POLL_MILLIS);
+    reply = await ask(request);
+  }
+  return reply;
+}
+
 async function judgeSubmission(message, sender) {
   const tabId = sender.tab.id;
   const origin = pageOrigin(sender.url);
   if (!message.form || !Array.isArray(message.values) || (await neverFor(origin))) {
     return null;
   }
-  const judged = await ask({ op: "judge", origin, form: message.form });
+  const judged = await askPatiently({ op: "judge", origin, form: message.form });
   if (judged.error) {
     return null;
   }
@@ -292,7 +311,7 @@ async function judgeSubmission(message, sender) {
   }
   const record = typedName ? null : await signIn(tabId);
   const earlier = record && (await sameSite(origin, record.origin)) ? record : null;
-  const known = earlier?.entry && password ? earlier.entry.username : (earlier?.name ?? null);
+  const known = (earlier?.entry && password ? earlier.entry.username : null) ?? earlier?.name ?? null;
   const save = fresh && password
     ? { username: typedName || null, password: fresh, current: password, changing: true }
     : { username: typedName || known || null, password: fresh || password, signup: Boolean(fresh) };
@@ -320,7 +339,7 @@ async function judgeHeld(tabId, wanted) {
 
 async function decide(tabId, origin, save, { known = null, answers = null } = {}) {
   const username = save.username ?? "";
-  const checked = await ask({ op: "save_check", origin, save });
+  const checked = await askPatiently({ op: "save_check", origin, save });
   const found = checked.ok;
   if (checked.error === "locked") {
     await announce(tabId, origin, { kind: "locked", username, save, known }, answers);
@@ -399,6 +418,8 @@ async function pending(sender) {
     return null;
   }
   if (Date.now() - shown.at < FOLLOW_MILLIS || (await sameSite(pageOrigin(sender.url), shown.origin))) {
+    await keep("prompt", tabId, { ...shown, again: Date.now() });
+    forgetLater(tabId, shown.id);
     showPrompt(tabId, shown);
   }
   return null;
@@ -682,6 +703,17 @@ async function menuState(message, sender) {
   return menu && menu.token === message.token ? ask({ op: "state" }) : null;
 }
 
+function openWelcome() {
+  return extension.tabs.create({ url: extension.runtime.getURL("welcome.html") }).catch(() => {});
+}
+
+async function menuConnect(message, sender) {
+  const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
+  if (menu && menu.token === message.token) {
+    await openWelcome();
+  }
+}
+
 async function menuUnlock(message, sender) {
   const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
   if (!menu || menu.token !== message.token) {
@@ -730,6 +762,8 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
         return menuState(message, sender);
       case "menu-unlock":
         return menuUnlock(message, sender);
+      case "menu-connect":
+        return menuConnect(message, sender);
       case "menu-size":
         return menuSize(message, sender);
       case "menu-highlight":
@@ -806,7 +840,7 @@ if (extension.offscreen) {
 }
 
 function unsettled(name, value) {
-  const age = Date.now() - (value?.at ?? 0);
+  const age = Date.now() - (value?.again ?? value?.at ?? 0);
   return (name.startsWith("prompt:") && QUESTIONS.has(value.kind) && age < PROMPT_MILLIS) || (name.startsWith("held:") && age < HELD_MILLIS) || (name.startsWith("signin:") && age < REMEMBER_MILLIS);
 }
 
@@ -824,6 +858,6 @@ extension.runtime.onUpdateAvailable.addListener(async () => {
 
 extension.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === "install") {
-    extension.tabs.create({ url: extension.runtime.getURL("welcome.html") }).catch(() => {});
+    openWelcome();
   }
 });

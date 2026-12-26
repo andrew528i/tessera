@@ -90,6 +90,7 @@
     menuHeight: 0,
     resting: false,
     telling: false,
+    planless: true,
     scanMillis: 0,
     notice: null,
     noticeId: null,
@@ -163,16 +164,19 @@
       const began = performance.now();
       const page = tesseraPage("describe");
       state.scanMillis = performance.now() - began;
+      watchInner();
       if (page.signature === state.signature && !force) {
         return;
       }
       state.signature = page.signature;
+      state.planless = true;
       state.judged = wording(page);
       const elements = tesseraPage("elements");
       elements.forEach(listenAround);
       state.elements = elements;
       if (!page.form.fields.length || !worthAsking(page.form)) {
         state.planned = [];
+        state.planless = false;
         state.offers.clear();
         state.known.clear();
         if (!state.framed) {
@@ -186,6 +190,7 @@
       state.locked = Boolean(reply?.locked);
       state.lockedOffered &&= state.locked;
       state.planned = (reply?.roles ?? []).map((role, index) => ({ index, role, offer: offerFor(role, reply), explains: explains(role, reply) })).filter((plan) => plan.role);
+      state.planless = false;
       if (elements.every((element) => element.isConnected)) {
         remap(elements);
       } else {
@@ -227,6 +232,11 @@
     state.elements = elements;
     state.known = new Map(state.planned.filter((plan) => elements[plan.index]).map((plan) => [elements[plan.index], plan]));
     state.offers = new Map([...state.known].filter(([, plan]) => plan.offer));
+    for (const [element, plan] of state.offers) {
+      if (!plan.explains && element.localName === "input") {
+        hush(element);
+      }
+    }
     for (const [element, plan] of state.known) {
       if (before.has(element) && before.get(element).role !== plan.role) {
         [presented, dismissed, globalThis.tesseraTypedFields, globalThis.tesseraFilledFields].forEach((fields) => fields?.delete(element));
@@ -234,11 +244,22 @@
     }
   }
 
+  function hush(field) {
+    const own = field.getAttribute("autocomplete") ?? "";
+    globalThis.tesseraCompletes ??= new WeakMap();
+    if (own === "off" || /webauthn/i.test(own) || globalThis.tesseraCompletes.has(field)) {
+      return;
+    }
+    globalThis.tesseraCompletes.set(field, own);
+    field.setAttribute("autocomplete", "off");
+  }
+
   function refresh() {
     const page = tesseraPage("describe");
-    if (page.signature === state.signature) {
-      remap(tesseraPage("elements"));
+    if (page.signature !== state.signature || state.planless) {
+      return false;
     }
+    remap(tesseraPage("elements"));
     return wording(page) === state.judged;
   }
 
@@ -526,7 +547,10 @@
   }
 
   function unfill() {
-    const fields = (globalThis.tesseraFilled?.fields ?? []).filter((field) => field.isConnected);
+    const { fields: filled = [], indexes = [] } = globalThis.tesseraFilled ?? {};
+    const now = tesseraPage("elements");
+    const redrawn = (field, index) => (now[index]?.name === field.name && now[index]?.type === field.type ? now[index] : null);
+    const fields = filled.map((field, place) => (field.isConnected ? field : redrawn(field, indexes[place]))).filter(Boolean);
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
     for (const field of fields) {
       setter.call(field, "");
@@ -628,18 +652,29 @@
     }
     const text = (name, ...values) => extension.i18n.getMessage(name, values);
     const answer = (value) => () => runtime.sendMessage({ op: "prompt-answer", id: message.id, answer: value }).catch(() => {});
+    const lost = { title: text("saveLost"), detail: "", actions: [], millis: ASK_MILLIS };
+    const save = (value) => async () => {
+      try {
+        await runtime.sendMessage({ op: "prompt-answer", id: message.id, answer: value });
+      } catch {
+        notice(lost);
+      }
+    };
     const later = { label: text("notNow"), run: answer("dismiss") };
     const who = [message.username, message.host].filter(Boolean).join(" · ");
     const entry = [message.title, message.username].filter(Boolean).join(" · ");
     const kinds = {
       locked: { title: text("lockedSaveTitle"), detail: who, actions: [{ label: text("unlock"), run: () => answer("unlock")().then((reply) => reply?.error && state.notice === showing && remark(text("unlockFailed"))), primary: true, stay: true }, later], millis: LOCKED_MILLIS },
-      either: { title: text("eitherAsk", message.host, entry), detail: "", actions: [{ label: text("saveNew"), run: answer("save"), primary: true }, { label: text("updatePassword"), run: answer("update") }, later], millis: ASK_MILLIS },
-      save: { title: text("saveAsk"), detail: who, actions: [{ label: text("saveLogin"), run: answer("save"), primary: true }, later, { label: text("neverSite"), run: answer("never") }], millis: ASK_MILLIS },
-      update: { title: text("updateAsk", message.username || message.title || message.host, message.host), detail: message.host.startsWith(message.title) ? "" : message.title, actions: [{ label: text("updatePassword"), run: answer("update"), primary: true }, later], millis: ASK_MILLIS },
+      either: { title: text("eitherAsk", message.host, entry), detail: "", actions: [{ label: text("saveNew"), run: save("save"), primary: true }, { label: text("updatePassword"), run: save("update") }, later], millis: ASK_MILLIS },
+      save: { title: text("saveAsk"), detail: who, actions: [{ label: text("saveLogin"), run: save("save"), primary: true }, later, { label: text("neverSite"), run: answer("never") }], millis: ASK_MILLIS },
+      update: { title: text("updateAsk", message.username || message.title || message.host, message.host), detail: message.host.startsWith(message.title) ? "" : message.title, actions: [{ label: text("updatePassword"), run: save("update"), primary: true }, later], millis: ASK_MILLIS },
       created: { title: text("savedTitle"), detail: entry, actions: message.saved ? [{ label: text("undoFill"), run: answer("undo") }] : [], millis: NOTICE_MILLIS },
       updated: { title: text("updatedTitle"), detail: entry, actions: [], millis: NOTICE_MILLIS },
       added: { title: text("addedTitle"), detail: entry, actions: [], millis: NOTICE_MILLIS },
     };
+    if (["created", "updated", "added"].includes(message.prompt)) {
+      tell({ op: "menu-refresh" });
+    }
     const shown = kinds[message.prompt];
     if (!shown) {
       return;
@@ -744,12 +779,20 @@
     }, 150);
   }
 
+  function holds(root, field) {
+    let node = field;
+    while (node && !root.contains(node)) {
+      node = node.getRootNode().host ?? null;
+    }
+    return Boolean(node);
+  }
+
   function submitting(root, sure = true) {
     const page = tesseraPage("describe");
     const inputs = tesseraPage("elements");
-    const values = inputs.map((field) => (field.localName === "input" && (!root || root.contains(field)) ? field.value.slice(0, 1024) : ""));
+    const values = inputs.map((field) => (field.localName === "input" && (!root || holds(root, field)) ? field.value.slice(0, 1024) : ""));
     const again = values.length === sent.values.length && values.every((value, index) => value === sent.values[index]);
-    const password = inputs.findLast((field, index) => values[index] && (field.type === "password" || /password/i.test(field.autocomplete)));
+    const password = inputs.findLast((field, index) => values[index] && (field.type === "password" || /password/i.test(page.form.fields[inputs.indexOf(field)]?.autocomplete)));
     if (!values.some(Boolean) || !page.form.fields.length || (again && (sure || !password))) {
       return;
     }
@@ -789,7 +832,7 @@
   }
 
   function activated(target) {
-    const button = target.closest?.("button, input[type=submit], input[type=image], [role=button]");
+    const button = target.closest?.("button, [type=submit], input[type=image], [role=button]");
     const form = button?.closest("form");
     const link = target.closest?.("a[href]");
     if (form && (button.type === "submit" || button.type === "image")) {
@@ -820,6 +863,7 @@
       return;
     }
     wake();
+    listenAround(target);
     activated(target);
     gesture.target = target;
     gesture.at = performance.now();
@@ -845,10 +889,12 @@
     }
     wake();
     if (event.key === "Tab") {
+      listenAround(event.composedPath()[0]);
       gesture.tabbed = performance.now();
       return;
     }
     const at = event.composedPath()[0];
+    listenAround(at);
     if ((event.key === "Enter" || event.key === " ") && at.localName !== "input" && at.localName !== "textarea" && !at.isContentEditable) {
       activated(at);
     }
@@ -1023,7 +1069,28 @@
       }
     }, pause);
   });
-  const observe = () => observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "autocomplete", "style", "class", "hidden"] });
+  let watched = new WeakSet();
+
+  function watch(root) {
+    if (!watched.has(root)) {
+      watched.add(root);
+      observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "autocomplete", "style", "class", "hidden"] });
+    }
+  }
+
+  function watchInner() {
+    if (!state.resting) {
+      const inner = (root) => root !== document && (root.nodeType === Node.DOCUMENT_NODE || root.querySelector("input"));
+      (globalThis.tesseraRoots ?? []).filter(inner).forEach(watch);
+    }
+  }
+
+  function observe() {
+    watched = new WeakSet();
+    watch(document.documentElement);
+    watchInner();
+  }
+
   observe();
 
   globalThis.tesseraRetire = () => {
@@ -1071,8 +1138,9 @@
       if (field) {
         dismissed.add(field);
       }
+      const within = document.activeElement === host;
       closeMenu();
-      if (!message.filled) {
+      if (within && !message.filled) {
         (field ?? frame)?.focus();
       }
     }

@@ -76,6 +76,7 @@ Item {
             main.showMessage(result.error, true)
         } else if (result.allow) {
             main.showMessage(qsTr("Browser paired: %1").arg(name), false)
+            main.showMinimized()
         } else {
             main.showMessage(qsTr("Browser not paired: %1").arg(name), false)
         }

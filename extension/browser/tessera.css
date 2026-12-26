@@ -544,6 +544,14 @@ body.popup .actions .ghost {
   font-size: var(--font-small);
 }
 
+.never:not([hidden]) ~ .toast:not(.shown) {
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+
 .toast.shown {
   border-top-color: var(--outline);
   color: var(--text);
@@ -641,4 +649,24 @@ body.welcome {
 
 body.welcome .state {
   max-width: 420px;
+}
+
+.quiet {
+  height: var(--control);
+  padding: 0 var(--space-l);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.quiet:hover {
+  background: var(--selection);
+}
+
+.quiet:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }

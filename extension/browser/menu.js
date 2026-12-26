@@ -4,11 +4,13 @@ const token = location.hash.slice(1);
 const UNLOCK_POLL_MILLIS = 1500;
 const WATCH_MILLIS = 3000;
 const FRESH_MILLIS = 1000;
+const UNANSWERED_MOST = 5;
+const UNANSWERED_MILLIS = 400;
 const SEEN_TRIES = 5;
 const SEEN_POLL_MILLIS = 100;
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
-const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, enter: false, busy: false, timer: 0, checked: 0, kind: null, last: "", seen: !("isVisible" in IntersectionObserverEntry.prototype) };
+const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, enter: false, busy: false, timer: 0, unanswered: 0, checked: 0, kind: null, last: "", seen: !("isVisible" in IntersectionObserverEntry.prototype) };
 
 function report() {
   const list = node("list");
@@ -254,7 +256,13 @@ async function load() {
   let reply;
   try {
     reply = await extension.runtime.sendMessage({ op: "menu-items", token });
+    menu.unanswered = 0;
   } catch {
+    menu.unanswered += 1;
+    if (menu.unanswered <= UNANSWERED_MOST) {
+      again(load, UNANSWERED_MILLIS);
+      return;
+    }
     reply = null;
   }
   if (!reply) {

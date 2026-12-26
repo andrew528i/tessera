@@ -31,6 +31,7 @@ use super::{Event, SINK, Sink};
 pub use target::still_active;
 pub use typing::Typer;
 
+const FADE: Duration = Duration::from_millis(250);
 const THEME: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 const APP: &str = "dev.panzer.tessera.Desktop";
 pub const DEFAULT_SHORTCUT: &str = "Super+Shift+K";
@@ -178,6 +179,7 @@ pub fn on_vpn() -> bool {
 
 pub fn screenshot(_interactive: bool) -> Result<Option<PathBuf>, String> {
     guard::check("the screen capture")?;
+    std::thread::sleep(FADE);
     capture::screens().map(Some).map_err(|error| {
         eprintln!("Screenshot failed: {error}");
         crate::native::tr("Could not capture the QR code.")

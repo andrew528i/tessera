@@ -14,6 +14,7 @@ import androidx.test.uiautomator.Until
 import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.CodeNotifications
+import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.SmsCode
 import dev.panzer.tessera.data.SmsReceiver
 import dev.panzer.tessera.data.Stage
@@ -455,6 +456,9 @@ class AutofillFlowTest {
             field("Verification code").click()
             pick("Code from SMS").click()
             filled("//482913/")
+            val seen = Diagnostics.records().filter { it.area == "autofill" && "LoginFormActivity" in it.message }
+            assertTrue("the log describes the form", seen.isNotEmpty())
+            assertTrue("the log never quotes what another app shows: ${seen.first().message}", seen.none { "filled:" in it.message || "Verification code" in it.message })
             leave()
 
             form("boxes")

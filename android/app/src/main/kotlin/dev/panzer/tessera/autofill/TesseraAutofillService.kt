@@ -635,7 +635,7 @@ class TesseraAutofillService : AutofillService() {
             val plan = match(context, target, name, password, current, signup, changing, picked, asNew)
             Diagnostics.log(
                 "autofill",
-                "save matched ${plan.title ?: "nothing"} because ${plan.reason}, of ${plan.related} logins of this target, changing=$changing signup=$signup new=$asNew update=$update group=$group",
+                "save matched=${plan.id != null} because ${plan.reason}, of ${plan.related} logins of this target, changing=$changing signup=$signup new=$asNew update=$update group=$group",
             )
             val title = Matcher.title(context, target)
             val saved = vault.saveLogin(target.domain, target.packageName, target.viaApp, title, name, password, current, signup && !changing, changing, picked, asNew, update, group, verified)

@@ -45,7 +45,7 @@ class SmsReceiver : BroadcastReceiver() {
             if (!settings.smsCodes) return null
             val extracted = SmsCodes.extract(body) ?: return null
             val from = sender.ifBlank { "SMS" }.take(64)
-            Diagnostics.log("codes", "a code arrived from $from")
+            Diagnostics.log("codes", "a code arrived in an SMS")
             val code = SmsCode(extracted, from, now)
             SmsCodes.remember(code)
             if (settings.smsNotification) CodeNotifications.show(context, code)

@@ -1,6 +1,6 @@
 mod message;
 mod plan;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod scenario;
 mod system;
 

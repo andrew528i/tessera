@@ -3,7 +3,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
-use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -14,6 +13,7 @@ use proptest::test_runner::{Config as RunnerConfig, RngSeed, TestCaseError, Test
 use proptest_state_machine::{ReferenceStateMachine, StateMachineTest};
 use serde_json::json;
 use tempfile::TempDir;
+use tessera_api::local::Stream;
 use tessera_core::id::Id;
 use tessera_core::item::field;
 use tessera_core::totp::{Destination, Totp, Entry as TotpEntry};
@@ -1134,7 +1134,7 @@ impl Trace {
 
 struct Sut {
     offers: Vec<String>,
-    other: Option<(UnixStream, BufReader<UnixStream>)>,
+    other: Option<(Stream, BufReader<Stream>)>,
     _silent: Option<TcpListener>,
     _daemon: Daemon,
     controller: Controller,
@@ -1183,7 +1183,7 @@ impl Sut {
     }
 
     fn elsewhere(&mut self, request: serde_json::Value) -> serde_json::Value {
-        let call = |session: &mut (UnixStream, BufReader<UnixStream>), request: &serde_json::Value| {
+        let call = |session: &mut (Stream, BufReader<Stream>), request: &serde_json::Value| {
             session.0.write_all(format!("{request}\n").as_bytes()).unwrap();
             let mut line = String::new();
             session.1.read_line(&mut line).unwrap();
@@ -1192,7 +1192,7 @@ impl Sut {
             reply["ok"].clone()
         };
         let session = self.other.get_or_insert_with(|| {
-            let stream = UnixStream::connect(&self._daemon.socket).unwrap();
+            let stream = Stream::connect(&self._daemon.socket).unwrap();
             let mut session = (stream.try_clone().unwrap(), BufReader::new(stream));
             call(&mut session, &json!({ "op": "unlock", "password": MASTER }));
             session
@@ -1247,7 +1247,6 @@ impl Sut {
                         }
                     }
                     Effect::Soon(reply) => reply(&mut self.controller),
-                    Effect::ReturnFocus(_) => {}
                     Effect::Later(delay, reply) => {
                         if run_typing && delay == Duration::from_millis(200) {
                             reply(&mut self.controller);

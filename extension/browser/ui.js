@@ -211,6 +211,14 @@ function translate() {
   }
 }
 
+function whenSeen(run) {
+  if (document.hidden) {
+    document.addEventListener("visibilitychange", run, { once: true });
+  } else {
+    run();
+  }
+}
+
 async function loadPictures(logins, pictures, request = (hosts) => ask({ op: "icons", hosts })) {
   const hosts = [...new Set(logins.map((login) => login.host).filter((host) => host && !pictures.has(host)))].slice(0, 50);
   if (!hosts.length) {

@@ -121,6 +121,21 @@ def main():
         walk.start_daemon()
         walk.unlock()
 
+    def out_of_sight():
+        prepare()
+        asked = []
+        b().open(LOGIN)
+        walk.click("username")
+        walk.seen(lambda view: view["rows"])
+        with walk.between(lambda op, when: asked.append(op) if when == "asked" else None):
+            b().elsewhere(20)
+            hidden = len(asked)
+            added = walk.login("Second login", "second@example.com", "states-Second-1", SITE)
+            view = walk.seen(lambda view: len(view["rows"]) == 2, 6)
+        walk.check("a menu left open in a hidden tab asks for nothing", hidden <= 3, asked)
+        walk.check("and goes on once it is seen again", view, b().view())
+        walk.desk.call({"op": "trash", "id": added})
+
     def helper_missing():
         prepare()
         kept = [(path, path.read_text()) for path in walk.written]
@@ -195,7 +210,7 @@ def main():
         time.sleep(2)
         walk.check("removing Tessera gives Firefox its setting back", inside(setting) is True)
 
-    walk.run([("unlocked later", unlocked_later), ("locked other fields", locked_other_fields), ("nothing saved", nothing_saved), ("stopped", stopped), ("shrinking", shrinking), ("helper missing", helper_missing), ("asleep", asleep), ("unpaired", unpaired), ("alone", alone)])
+    walk.run([("unlocked later", unlocked_later), ("locked other fields", locked_other_fields), ("nothing saved", nothing_saved), ("stopped", stopped), ("shrinking", shrinking), ("out of sight", out_of_sight), ("helper missing", helper_missing), ("asleep", asleep), ("unpaired", unpaired), ("alone", alone)])
 
 
 if __name__ == "__main__":

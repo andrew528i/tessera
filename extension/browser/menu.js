@@ -228,7 +228,7 @@ function waitForUnlock() {
 
 function again(run, millis) {
   clearTimeout(menu.timer);
-  menu.timer = setTimeout(run, millis);
+  menu.timer = setTimeout(() => whenSeen(run), millis);
 }
 
 function steady() {

@@ -735,6 +735,7 @@ class VaultListTest {
         val digest = MessageDigest.getInstance("SHA-256").digest(statement)
         fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
         app.vault.beforeSync = { throw NoPeers(emptyList()) }
+        runBlocking { runCatching { app.vault.syncNow() } }
         try {
             changeReplicaFromAnotherProcess("INSERT OR REPLACE INTO statements (digest, body) VALUES (x'${hex(digest)}', x'${hex(statement)}');")
             runBlocking { app.vault.reload() }

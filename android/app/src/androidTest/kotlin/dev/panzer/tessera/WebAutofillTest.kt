@@ -10,6 +10,7 @@ import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.SmsCodes
 import dev.panzer.tessera.data.SmsReceiver
+import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.Stage
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -241,6 +242,7 @@ class WebAutofillTest {
 
     @Test
     fun aSiteWithPasskeysOffersToTurnThemOnWhileTesseraIsOffForThem() {
+        runBlocking { app.settings.forgetDeclined(listOf(Prompts.SERVICE)) }
         page("passkey")
         input("Email").click()
         pick("Turn on passkeys in Tessera").click()

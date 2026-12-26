@@ -33,6 +33,7 @@ import androidx.test.uiautomator.Until
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.ui.MainActivity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.After
@@ -103,6 +104,10 @@ class VaultFlowTest {
         val password = arguments.getString("password")
         assumeTrue("needs a test hub, run make check", link != null && password != null)
 
+        runBlocking {
+            app.settings.showSteps()
+            app.settings.forgetDeclined(app.settings.values.first().declined)
+        }
         compose.runOnUiThread { app.vault.lock() }
         compose.waitUntil(30_000) { compose.exists("joinVault") || compose.exists("link") || compose.exists("password") }
         if (compose.exists("joinVault")) {

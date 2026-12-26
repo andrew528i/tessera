@@ -2144,6 +2144,7 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: 36
                     anchors.rightMargin: theme.spaceM
+                    activeFocusOnTab: true
                     enabled: !window.loading
                     echoMode: window.showMasterPassword ? TextInput.Normal : TextInput.Password
                     color: theme.windowText

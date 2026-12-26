@@ -128,7 +128,7 @@ class HiddenSpaceTest {
     private fun unlockUi(password: String, hiddenSpace: Boolean) {
         waitFor("password")
         type("password", password)
-        compose.onNodeWithTag("unlock").performClick()
+        compose.onNodeWithTag("password").performImeAction()
         waitFor("entries")
         assertEquals(hiddenSpace, app.vault.hiddenInfo.value != null)
         assertEquals(hiddenSpace, app.vault.isHidden())
@@ -730,10 +730,10 @@ class HiddenSpaceTest {
                 assertThrows(TesseraException.WrongPassword::class.java) { spare.unlock(hidden) }
             }
             compose.onNodeWithTag("password").performTextInput(hidden)
-            compose.onNodeWithTag("unlock").performClick()
+            compose.onNodeWithTag("password").performImeAction()
             waitFor("unlockError")
             type("password", ordinary)
-            compose.onNodeWithTag("unlock").performClick()
+            compose.onNodeWithTag("password").performImeAction()
             waitFor("entries")
             assertEquals(Stage.Unlocked, app.vault.stage.value)
             assertFalse(app.vault.isHidden())
@@ -821,11 +821,11 @@ class HiddenSpaceTest {
             compose.onNodeWithTag("lock").performClick()
             waitFor("password")
             compose.onNodeWithTag("password").performTextInput(first)
-            compose.onNodeWithTag("unlock").performClick()
+            compose.onNodeWithTag("password").performImeAction()
             waitFor("unlockError")
             assertFalse("the deleted hidden password opens nothing", (app.vault.stage.value == Stage.Unlocked))
             type("password", ordinary)
-            compose.onNodeWithTag("unlock").performClick()
+            compose.onNodeWithTag("password").performImeAction()
             waitFor("entries")
             assertFalse(app.vault.isHidden())
         }

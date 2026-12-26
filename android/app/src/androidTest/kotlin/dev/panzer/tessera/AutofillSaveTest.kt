@@ -304,9 +304,13 @@ class AutofillSaveTest {
         val node = field(hint)
         node.click()
         dismiss()
-        shell("input text $text")
+        var typed = 0L
         waitFor("the \"$hint\" field holds \"$text\"") {
             val shown = runCatching { device.findObject(By.hint(hint))?.text }.getOrNull()
+            if (System.currentTimeMillis() - typed > 5_000 && (typed == 0L || shown.isNullOrEmpty() || shown == hint)) {
+                shell("input text $text")
+                typed = System.currentTimeMillis()
+            }
             shown == text || runCatching { device.findObject(By.textStartsWith("filled:"))?.text }.getOrNull()?.contains(text) == true
         }
     }

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -95,7 +96,7 @@ class LockedSaveUnlockTest {
         assertEquals("the vault stays locked after the locked save", Stage.Locked, app.vault.stage.value)
         waitFor("password")
         compose.onNodeWithTag("password").performTextInput(password!!)
-        compose.onNodeWithTag("unlock").performClick()
+        compose.onNodeWithTag("password").performImeAction()
 
         val message = app.getString(R.string.autofill_saved_title) + " · " + app.getString(R.string.autofill_outcome_pair, title, username)
         try {
@@ -154,7 +155,7 @@ class LockedSaveUnlockTest {
         assertEquals("the vault stays locked after the locked save", Stage.Locked, app.vault.stage.value)
         waitFor("password")
         compose.onNodeWithTag("password").performTextInput(password!!)
-        compose.onNodeWithTag("unlock").performClick()
+        compose.onNodeWithTag("password").performImeAction()
 
         val message = app.getString(R.string.autofill_updated_title) + " · " + app.getString(R.string.autofill_outcome_pair, title, username) + " · " + app.getString(R.string.autofill_history_hint)
         try {

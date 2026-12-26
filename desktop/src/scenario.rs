@@ -948,6 +948,7 @@ impl ReferenceStateMachine for DesktopMachine {
                 }
                 let index = (*which as usize) % versions.len();
                 let content = versions[versions.len() - 1 - index].content.clone();
+                let before = (entry.content(), entry.history.last().map(|version| version.seq));
                 entry.remember(seq);
                 let mut names: BTreeSet<String> = entry.content().keys().cloned().collect();
                 names.extend(content.keys().cloned());
@@ -955,7 +956,9 @@ impl ReferenceStateMachine for DesktopMachine {
                     let restored = content.get(&name).map(|value| (value.text.clone(), value.protected));
                     entry.set_field(&name, restored.as_ref().map(|(text, _)| text.clone()), restored.as_ref().is_some_and(|(_, protected)| *protected), seq);
                 }
-                state.revisions.insert(*key, seq);
+                if before != (entry.content(), entry.history.last().map(|version| version.seq)) {
+                    state.revisions.insert(*key, seq);
+                }
                 state.expect = Expect::Restore { key: *key };
             }
             Action::AutoType { entry: key, field: field_index } => {

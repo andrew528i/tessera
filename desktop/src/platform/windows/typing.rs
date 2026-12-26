@@ -355,7 +355,7 @@ fn places(text: &str, layout: HKL) -> Option<bool> {
 }
 
 fn press(character: char, window: HWND, latin_places: bool, keys_only: bool) -> io::Result<Option<u16>> {
-    let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(window, ptr::null_mut())) };
+    let layout = target::layout(window);
     let caps = unsafe { GetKeyState(i32::from(VK_CAPITAL)) } & 1 != 0;
     if latin_places && let Some((scan, shift)) = latin(character, caps) {
         let key = unsafe { MapVirtualKeyExW(u32::from(scan), MAPVK_VSC_TO_VK_EX, layout) } as u16;

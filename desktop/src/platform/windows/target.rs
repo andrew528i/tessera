@@ -6,6 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use windows_sys::Win32::Foundation::{HANDLE, HWND};
 use windows_sys::Win32::Security::{GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel};
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, HKL};
 use windows_sys::Win32::UI::WindowsAndMessaging::{GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowTextW, GetWindowThreadProcessId, SetForegroundWindow};
 
 use crate::platform::Event;
@@ -58,14 +59,22 @@ impl Window {
     }
 
     pub fn takes_text(&self) -> bool {
-        let mut state = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
-        let focused = if unsafe { GetGUIThreadInfo(self.thread(), &mut state) } != 0 { state.hwndFocus } else { ptr::null_mut() };
-        [focused, self.handle()].into_iter().filter(|window| !window.is_null()).any(|window| takes_text(&class(window)))
+        [focused(self.handle()), self.handle()].into_iter().filter(|window| !window.is_null()).any(|window| takes_text(&class(window)))
     }
 
     fn program(&self) -> String {
         program(self.process).and_then(|path| path.file_stem().map(|name| name.to_string_lossy().to_lowercase())).unwrap_or_default()
     }
+}
+
+fn focused(window: HWND) -> HWND {
+    let mut state = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+    if unsafe { GetGUIThreadInfo(GetWindowThreadProcessId(window, ptr::null_mut()), &mut state) } != 0 { state.hwndFocus } else { ptr::null_mut() }
+}
+
+pub fn layout(window: HWND) -> HKL {
+    let reads_keys = Some(focused(window)).filter(|focused| !focused.is_null()).unwrap_or(window);
+    unsafe { GetKeyboardLayout(GetWindowThreadProcessId(reads_keys, ptr::null_mut())) }
 }
 
 fn class(window: HWND) -> String {

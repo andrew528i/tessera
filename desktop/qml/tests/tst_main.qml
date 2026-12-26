@@ -4052,7 +4052,7 @@ TestCase {
         named("createPassword").field.text = "correct horse"
         named("createRepeat").field.text = "correct horse"
         settle()
-        const top = name => named(name).mapToItem(main.contentItem, 0, 0).y
+        const top = name => named(name).mapToItem(named("welcomeScroller").contentItem, 0, 0).y
         const above = top("createRepeat")
         press("createHiddenToggle")
         settle()

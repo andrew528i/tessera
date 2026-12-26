@@ -58,6 +58,33 @@ function drawn(item, paper) {
     return null
 }
 
+function unbuilt(view, child) {
+    return view !== null && (child === view.highlightItem || child.index !== undefined && view.itemAtIndex(child.index) !== child)
+}
+
+function listOf(item) {
+    const view = item.parent
+    return view && view.itemAtIndex !== undefined && view.contentItem === item ? view : null
+}
+
+function places(root) {
+    const found = []
+    const step = item => {
+        if (!item.visible) {
+            return
+        }
+        found.push(item.x, item.y, item.width, item.height, item.opacity, item.contentX, item.contentY)
+        const view = listOf(item)
+        for (let index = 0; index < item.children.length; ++index) {
+            if (!unbuilt(view, item.children[index])) {
+                step(item.children[index])
+            }
+        }
+    }
+    step(root)
+    return found.join()
+}
+
 function walk(root, origin, paper, skip, visit) {
     const step = (item, clip, scrolled) => {
         if (!item.visible || item.opacity === 0 || item.width === undefined || (skip && skip(item))) {
@@ -81,8 +108,11 @@ function walk(root, origin, paper, skip, visit) {
             inside = { "left": Math.max(clip.left, at.x), "top": Math.max(clip.top, at.y), "right": Math.min(clip.right, at.x + item.width), "bottom": Math.min(clip.bottom, at.y + item.height) }
         }
         const flick = item.flickableDirection !== undefined
+        const view = listOf(item)
         for (let index = 0; index < item.children.length; ++index) {
-            step(item.children[index], inside, scrolled || flick)
+            if (!unbuilt(view, item.children[index])) {
+                step(item.children[index], inside, scrolled || flick)
+            }
         }
     }
     const at = root.mapToItem(origin, 0, 0)
@@ -145,8 +175,12 @@ function cards(root, visit, skip) {
             return
         }
         const shown = []
+        const view = listOf(item)
         for (let index = 0; index < item.children.length; ++index) {
             const child = item.children[index]
+            if (unbuilt(view, child)) {
+                continue
+            }
             if (child.visible && child.width > 0 && child.height > 0) {
                 shown.push(child)
             }

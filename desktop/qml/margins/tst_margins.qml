@@ -19,6 +19,7 @@ OverlayTestCase {
     property var seen: ({})
     property int states: 0
     property string themeName: "light"
+    property real createHeight: 0
     readonly property string gh: "/Work/GitHub"
     readonly property string link: "tessera://pair?v=1&k=" + "Ab3dEf6hIj9kLm2nOp5qRs8t".repeat(9)
     readonly property string host: "Galaxy S24 Ultra von Alexandra-Marie im Arbeitszimmer"
@@ -151,7 +152,7 @@ OverlayTestCase {
         })
     }
     function messages(card) {
-        return ["createPassword", "createRepeat", "restoreFileIssue", "restorePassword", "restoreError", "joinLink", "connectionHelp"].filter(name => {
+        return ["createPassword", "createRepeat", "createHiddenPassword", "createHiddenRepeat", "restoreFileIssue", "restorePassword", "restoreError", "joinLink", "connectionHelp"].filter(name => {
             const item = findChild(card, name)
             return item && item.visible && (item.issue === undefined || item.issue.length > 0 || item.error.length > 0)
         }).length
@@ -160,28 +161,32 @@ OverlayTestCase {
         return ["sidebar", "messageBanners", "entryListFocus"].indexOf(item.objectName) >= 0 || ["TesseraScrollBar", "QQuickOverlay"].indexOf(Margins.typeName(item)) >= 0
     }
     function settled(window) {
-        for (let round = 0; round < 3; ++round) {
-            wait(10)
+        let before = ""
+        let calm = 0
+        for (let round = 0; round < 1000; ++round) {
+            wait(1)
             waitForPolish(window)
+            const overlay = window.contentItem.Overlay.overlay
+            const now = Margins.places(window.contentItem) + (overlay ? Margins.places(overlay) : "")
+            const ready = window !== main || f("windowContent").opacity === 1
+            calm = ready && now === before ? calm + 1 : 0
+            before = now
+            if (calm === 3) {
+                return
+            }
         }
+        throw new Error("the window does not come to rest")
     }
-    function twice(window, check) {
-        const known = problems.length
+    function once(window, check) {
         settled(window)
         check()
-        if (problems.length > known) {
-            problems = problems.slice(0, known)
-            wait(200)
-            settled(window)
-            check()
-        }
         states += 1
     }
     function shot(state) {
-        twice(main, () => checkMain(state))
+        once(main, () => checkMain(state))
     }
     function quickShot(state) {
-        twice(root, () => checkOverlay(state))
+        once(root, () => checkOverlay(state))
     }
     function checkCard(state, owner) {
         const card = findChild(owner, "detailsCard")
@@ -291,6 +296,7 @@ OverlayTestCase {
         shot("01choices")
         goto("create")
         shot("02create")
+        createHeight = f("welcomeCard").height
         f("createSubmit").clicked()
         shot("03create-empty")
         fill("createPassword", "abcdefgh1")
@@ -299,6 +305,9 @@ OverlayTestCase {
         fill("createPassword", "correct horse battery")
         fill("createRepeat", "correct horse battery")
         shot("05create-strong")
+        if (f("welcomeCard").height !== createHeight) {
+            report("05create-strong", "the setup step grew from " + createHeight + " to " + f("welcomeCard").height + " px while a password was typed")
+        }
         f("createHiddenToggle").clicked()
         shot("06create-hidden")
         f("createSubmit").clicked()

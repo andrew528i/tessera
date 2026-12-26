@@ -77,7 +77,7 @@ Item {
             Layout.rightMargin: -theme.pageMargin
             clip: true
             ScrollBar.vertical: TesseraScrollBar {}
-            spacing: theme.spaceM
+            spacing: theme.cardGap
             model: main.trash
             delegate: Rectangle {
                 required property var modelData

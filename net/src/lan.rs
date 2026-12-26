@@ -1,7 +1,7 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-const VIRTUAL: [&str; 21] = [
-    "docker", "veth", "virbr", "br-", "tun", "tap", "wg", "tailscale", "zt", "ygg", "ppp", "nordlynx", "proton", "wwan", "rmnet", "ccmni", "v4-", "virtualbox", "vmware", "openvpn", "mullvad",
+const VIRTUAL: [&str; 22] = [
+    "docker", "veth", "virbr", "br-", "tun", "tap", "wg", "tailscale", "zt", "ygg", "ppp", "nordlynx", "proton", "wwan", "rmnet", "ccmni", "v4-", "virtualbox", "vmware", "openvpn", "mullvad", "ipsec",
 ];
 const VPN: [&str; 9] = ["tun", "wg", "tailscale", "ppp", "nordlynx", "proton", "ipsec", "openvpn", "mullvad"];
 #[cfg(not(windows))]
@@ -158,6 +158,8 @@ mod tests {
             ("wg0", "10.8.0.2"),
             ("docker0", "172.17.0.1"),
             ("rmnet_data0", "10.120.4.9"),
+            ("ipsec1", "10.60.1.8"),
+            ("tun0", "10.2.0.2"),
             ("wlan0", "fe80::1"),
             ("wlan0", "2001:db8::7"),
             ("wlan0", "fd00::7"),

@@ -535,7 +535,7 @@ class BackupFlowTest {
         val undo = hasTestTag("undo:${activity.id}") and hasAnyAncestor(hasTestTag("journalRows"))
         compose.waitUntil(15_000) { compose.onAllNodes(undo, useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
         compose.onNode(undo, useUnmergedTree = true).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-        waitForText("go back to their previous version")
+        waitForText("1 entry will go back to its previous version")
         compose.onNodeWithTag("undoConfirm").performClick()
         waitFor("undone:${activity.id}")
         assertEquals("old-secret", runBlocking { app.vault.item(mail.id) }.fields.first { it.name == "password" }.value)

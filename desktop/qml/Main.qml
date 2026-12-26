@@ -340,6 +340,7 @@ Item {
             overlay.clearSecrets()
             mainWindow.clearSecrets()
         }
+        onDraftsForgotten: overlay.forgetDraft()
         onEntriesReady: (entries, groups) => {
             const parsedEntries = JSON.parse(entries)
             const parsedGroups = JSON.parse(groups)

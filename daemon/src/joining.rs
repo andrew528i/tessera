@@ -174,7 +174,7 @@ fn end(shared: &Arc<Shared>) {
 }
 
 pub fn leave(shared: &Arc<Shared>) -> Outcome<()> {
-    if shared.keys().is_some() {
+    if shared.is_open() {
         return Err(invalid("this vault is already in use on this device"));
     }
     end(shared);

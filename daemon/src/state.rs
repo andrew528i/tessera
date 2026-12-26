@@ -238,7 +238,11 @@ impl Shared {
     }
 
     pub fn keys(&self) -> Option<Keys> {
-        lock(&self.keys).sessions.values().map(|(keys, _)| keys).max_by_key(|keys| keys.epoch()).cloned()
+        self.ordinary_session().map(|(_, keys)| keys)
+    }
+
+    pub fn is_open(&self) -> bool {
+        !lock(&self.keys).sessions.is_empty()
     }
 
     fn ordinary_session(&self) -> Option<(u64, Keys)> {

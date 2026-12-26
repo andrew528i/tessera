@@ -862,6 +862,7 @@
     if (target === host || event.composedPath().includes(host)) {
       return;
     }
+    globalThis.tesseraActed = Date.now();
     wake();
     listenAround(target);
     activated(target);
@@ -887,6 +888,7 @@
     if (!event.isTrusted) {
       return;
     }
+    globalThis.tesseraActed = Date.now();
     wake();
     if (event.key === "Tab") {
       listenAround(event.composedPath()[0]);

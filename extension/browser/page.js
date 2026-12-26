@@ -257,6 +257,7 @@ function tesseraPage(mode, origin, signature, values) {
       signature: signed,
       opened: page,
       typed: globalThis.tesseraTyped ?? 0,
+      acted: globalThis.tesseraActed ?? 0,
       filled,
       open: inputs.map(untouched),
       veiled: inputs.map(veiled),

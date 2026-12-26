@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in that starts again after loading</title></head>
+<body>
+  <h1>Sign in</h1>
+  <div id="slot"></div>
+  <script>
+    const options = new URLSearchParams(location.search);
+    const draw = () => {
+      document.getElementById("slot").innerHTML = `
+        <form onsubmit="return false">
+          <label>Email <input id="username" type="email" autocomplete="username"></label>
+          <label>Password <input id="password" type="password" autocomplete="current-password"></label>
+          <button id="go">Sign in</button>
+        </form>`;
+      document.getElementById("go").addEventListener("click", empty);
+    };
+    const empty = () => ["username", "password"].forEach((name) => { document.getElementById(name).value = ""; });
+    draw();
+    document.addEventListener("change", (event) => {
+      if (event.target.id === "password" && !document.body.dataset.started) {
+        document.body.dataset.started = "yes";
+        if (!options.has("click")) {
+          setTimeout(options.has("nodes") ? draw : empty, 900);
+        }
+      }
+    });
+  </script>
+</body>
+</html>

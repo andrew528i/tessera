@@ -219,6 +219,24 @@ async function fillGenerated(tabId, origin, password, opened) {
   return "filled";
 }
 
+async function fillAgain(tabId, origin, login, frameId, started) {
+  const filled = await inFrame(tabId, frameId, "describe");
+  if (filled?.origin !== origin) {
+    return;
+  }
+  for (const deadline = Date.now() + LATE_MILLIS; Date.now() < deadline; ) {
+    await pause(LATE_POLL_MILLIS);
+    const page = await inFrame(tabId, frameId, "describe");
+    if (page?.signature !== filled.signature || Math.max(page.typed, page.acted) > started) {
+      return;
+    }
+    if (page.open.some((open, index) => open && filled.filled[index])) {
+      await fillTab(tabId, origin, login, { opened: filled.opened, frameId });
+      return;
+    }
+  }
+}
+
 async function sameSite(origin, previous) {
   const judged = await ask({ op: "judge", origin, form: { fields: [] }, previous });
   return Boolean(judged.ok?.continues);
@@ -552,6 +570,7 @@ async function choose(message, sender) {
       fillLateFields(tabId, target, chosen, writes, started).catch(() => {});
     } else {
       await remember(tabId, target.origin, chosen, outcome === "partly");
+      fillAgain(tabId, target.origin, chosen, target.frameId, started).catch(() => {});
     }
     await close(tabId, menu.token, true);
     return { ok: true };
@@ -817,6 +836,7 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
       case "filled":
         if (fromPopup(sender) && Number.isInteger(message.tabId) && message.login) {
           ask({ op: "used", id: message.login.id });
+          fillAgain(message.tabId, message.origin, message.login, 0, Date.now()).catch(() => {});
           return remember(message.tabId, message.origin, message.login, Boolean(message.partial)).then(() => null);
         }
         return null;

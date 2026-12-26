@@ -224,6 +224,26 @@ def main():
         wait("the fill", lambda: walk.value(inner("password")) or None)
         walk.check("and is filled", (walk.value(inner("username")), walk.value(inner("password"))) == (NAME, "saves-Boxed-1"))
 
+    def emptied():
+        walk.clear(FRESH)
+        walk.login("Hydrated", NAME, "saves-Again-1", FRESH)
+        both = lambda: (walk.value("username"), walk.value("password"))
+        for query, what in (("", "empties its fields"), ("nodes", "draws its fields anew")):
+            b().open(f"{FRESH}/hydrate.html?{query}")
+            walk.click("username")
+            walk.seen(lambda view: view["rows"])
+            walk.pick()
+            time.sleep(4)
+            walk.check(f"a page that {what} right after the fill is filled again", both() == (NAME, "saves-Again-1"), both())
+        b().open(f"{FRESH}/hydrate.html?click")
+        walk.click("username")
+        walk.seen(lambda view: view["rows"])
+        walk.pick()
+        wait("the fill", lambda: walk.value("password") or None)
+        walk.click("go")
+        time.sleep(4)
+        walk.check("what the page empties after the person sent it stays empty", both() == ("", ""), both())
+
     def at_once():
         walk.clear(FRESH)
         question = json.dumps({"kind": "save", "username": NAME, "save": {"username": NAME, "password": "saves-Twice-1", "signup": False}})
@@ -286,7 +306,7 @@ def main():
         walk.check("and asked about once it is unlocked", walk.asked(english("saveAsk"), 12), b().notice())
 
     made = [("generated older", generated_older)] if walk.arguments.older else [("generated over existing", generated_over_existing), ("generated ignored", generated_ignored)]
-    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed), ("pieces", pieces), ("boxed", boxed), ("at once", at_once), ("answer lost", answer_lost), ("overtaken", overtaken), ("dying", dying)])
+    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed), ("pieces", pieces), ("boxed", boxed), ("emptied", emptied), ("at once", at_once), ("answer lost", answer_lost), ("overtaken", overtaken), ("dying", dying)])
 
 
 if __name__ == "__main__":

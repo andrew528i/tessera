@@ -12,7 +12,7 @@ EXCLUDE = {
     'Cannot start the Tessera service: {error}','Chromium','Google/Chrome','Library/Application Support',
     'LibreWolf','Microsoft Edge','Mozilla','Super+Ctrl+P',
     'The Tessera service did not answer','The Tessera service ended at once: {status}','The Tessera service ended, starting it again','The Tessera service is missing from the application',
-    'The Tessera service keeps ending, it is not started again','The key {} is not on this keyboard','The login item stays: {error}','The permission of an earlier Tessera cannot be cleared: {error}','Tessera cannot remember the permissions of this build: {error}',
+    'The Tessera service keeps ending, it is not started again','The key {} is not on this keyboard','The login item stays: {error}','The permission of an earlier Tessera cannot be cleared: {error}','Tessera cannot remember the permissions of this build: {error}','ConsoleWindowClass',
     'Vivaldi','macOS did not register the shortcut','macOS has no shortcut settings for this program','macOS or another program already holds this shortcut',
     'process {owner}','the file dialog','the global shortcut','the login item',
     'the permissions','the running Desktop','the running Tessera refused the request','the screen capture',

@@ -21,6 +21,12 @@ Dialog {
 
     TesseraPalette { id: theme }
 
+    Connections {
+        target: dialog.surface
+        ignoreUnknownSignals: true
+        function onSecretsForgotten() { dialog.close() }
+    }
+
     Overlay.modal: Item {
         Rectangle {
             objectName: "dialogScrim"

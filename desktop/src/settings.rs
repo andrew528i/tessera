@@ -220,7 +220,15 @@ pub fn save(directory: &Path, settings: &Settings) -> std::io::Result<()> {
     generator.insert("length".to_owned(), settings.generator_length.to_string());
     ini.sections.insert("generator".to_owned(), generator);
     fs::create_dir_all(directory)?;
-    fs::write(settings_path(directory), ini.render())
+    let target = settings_path(directory);
+    let target = fs::canonicalize(&target).unwrap_or(target);
+    let mut fresh = target.clone().into_os_string();
+    fresh.push(".new");
+    let written = fs::write(&fresh, ini.render()).and_then(|()| fs::rename(&fresh, &target));
+    if written.is_err() {
+        let _ = fs::remove_file(&fresh);
+    }
+    written
 }
 
 #[cfg(test)]
@@ -238,6 +246,16 @@ mod tests {
         assert_eq!(settings.clipboard_seconds, 15);
         assert!(settings.tray_icon && settings.lock_on_screen_lock && settings.website_icons);
         assert_eq!(settings.language, "system");
+    }
+
+    #[test]
+    fn a_save_that_fails_leaves_the_settings_as_they_were() {
+        let directory = tempfile::tempdir().unwrap();
+        let kept = Settings { theme: "dark".to_owned(), setup_done: true, ..Settings::default() };
+        save(directory.path(), &kept).unwrap();
+        fs::create_dir(directory.path().join("settings.ini.new")).unwrap();
+        assert!(save(directory.path(), &Settings::default()).is_err(), "there is no room for the new settings");
+        assert_eq!(load(directory.path()), kept);
     }
 
     #[test]

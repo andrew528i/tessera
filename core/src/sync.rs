@@ -53,7 +53,7 @@ impl Replica {
     }
 
     pub fn close(&mut self) -> Result<()> {
-        self.db = Connection::open_in_memory()?;
+        self.db = replica::open(Path::new(":memory:"))?;
         Ok(())
     }
 

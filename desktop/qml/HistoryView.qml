@@ -32,6 +32,10 @@ ColumnLayout {
         return new Date(at).toLocaleString(dateLocale, "d MMM yyyy, HH:mm:ss")
     }
 
+    function versionTitle(at) {
+        return qsTr("Until %1").arg(versionDate(at))
+    }
+
     function changeOf(version, name) {
         const found = (version.changes || []).find(change => change.name === name)
         return found ? found.kind : ""
@@ -129,6 +133,8 @@ ColumnLayout {
         font.pixelSize: theme.fontSmall
     }
 
+    ScrollRoom { id: historyRoom; flick: historyList }
+
     ListView {
         id: historyList
         objectName: "historyList"
@@ -143,7 +149,7 @@ ColumnLayout {
         ScrollBar.vertical: TesseraScrollBar {}
         model: history.versions || []
         header: Item {
-            width: historyList.width - (historyList.interactive ? theme.spaceXl : 0)
+            width: historyList.width - historyRoom.space
             height: nowCard.implicitHeight + historyList.spacing
 
             Rectangle {
@@ -201,7 +207,7 @@ ColumnLayout {
             readonly property var removed: history.labelsOf(modelData, "removed")
             property bool opened: false
             onOpenChanged: if (open) opened = true
-            width: historyList.width - (historyList.interactive ? theme.spaceXl : 0)
+            width: historyList.width - historyRoom.space
             height: versionColumn.implicitHeight
             radius: theme.radiusL
             color: theme.base
@@ -222,7 +228,7 @@ ColumnLayout {
                     hoverEnabled: true
                     focusPolicy: Qt.StrongFocus
                     Accessible.role: Accessible.Button
-                    Accessible.name: history.versionDate(versionCard.modelData.at)
+                    Accessible.name: history.versionTitle(versionCard.modelData.at)
                     Accessible.description: [versionSummary.text, versionDiffers.text].filter(text => text.length > 0).join(". ")
                     Keys.onReturnPressed: clicked()
                     Keys.onEnterPressed: clicked()
@@ -237,7 +243,7 @@ ColumnLayout {
                     background: Rectangle {
                         radius: theme.radiusL
                         color: versionHeader.hovered ? theme.midlight : "transparent"
-                        border.width: versionHeader.activeFocus ? 1 : 0
+                        border.width: versionHeader.activeFocus && theme.keyboard ? 1 : 0
                         border.color: theme.highlight
                     }
                     contentItem: Item {
@@ -259,7 +265,7 @@ ColumnLayout {
                                 Label {
                                     objectName: "versionDate:" + versionCard.index
                                     Layout.fillWidth: true
-                                    text: history.versionDate(versionCard.modelData.at)
+                                    text: history.versionTitle(versionCard.modelData.at)
                                     elide: Text.ElideRight
                                     color: theme.windowText
                                     font.pixelSize: theme.fontBody

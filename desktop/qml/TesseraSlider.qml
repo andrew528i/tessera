@@ -31,7 +31,7 @@ Slider {
         implicitHeight: 18
         radius: width / 2
         color: slider.pressed ? theme.midlight : theme.base
-        border.width: slider.activeFocus ? 2 : 1
-        border.color: slider.activeFocus ? theme.highlight : theme.placeholderText
+        border.width: slider.activeFocus && theme.keyboard ? 2 : 1
+        border.color: slider.activeFocus && theme.keyboard ? theme.highlight : theme.placeholderText
     }
 }

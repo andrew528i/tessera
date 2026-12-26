@@ -573,15 +573,6 @@
 <context>
     <name>BrowsersPage</name>
     <message>
-        <source>How to install it</source>
-        <translation>Как установить</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+23" />
-        <source>Paired %1</source>
-        <translation>Сопряжён %1</translation>
-    </message>
-    <message>
         <location line="+27" />
         <source>Browser removed: %1</source>
         <translation>Браузер удалён: %1</translation>
@@ -607,11 +598,6 @@
         <location line="-55" />
         <source>Remove %1</source>
         <translation>Удалить %1</translation>
-    </message>
-    <message>
-        <location line="+32" />
-        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
-        <translation>Нет сопряжённых браузеров. Откройте расширение Tessera в&#xa0;браузере, чтобы сопрячь его.</translation>
     </message>
     <message>
         <location line="+9" />
@@ -645,43 +631,46 @@
     </message>
     <message>
         <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>%1 asks whether to add the extension. Then open it from the toolbar.</source>
-        <translation>%1 спросит, добавить ли расширение. Потом откройте его на панели браузера.</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>If the extension is there, open it from the browser’s toolbar to connect it.</source>
-        <translation>Если расширение установлено, откройте его на панели браузера, чтобы подключить браузер.</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>The extension is not installed yet.</source>
-        <translation>Расширение ещё не установлено.</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>The extension is not available for this browser yet.</source>
-        <translation>Для этого браузера расширения пока нет.</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
         <source>Tessera fills passwords in the browsers that are connected here.</source>
         <translation>Tessera подставляет пароли в браузерах, которые здесь подключены.</translation>
     </message>
     <message>
         <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>Install</source>
-        <translation>Установить</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>Install in %1</source>
-        <translation>Установить в %1</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
         <source>The extension is no longer in this browser.</source>
         <translation>Расширения в этом браузере больше нет.</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="33" />
+        <source>%1 is installed as a %2, which keeps it apart from other programs, so Tessera cannot connect to it. Install %1 in the ordinary way to use Tessera in it.</source>
+        <translation>%1 установлен как %2 и&#xa0;поэтому отделён от&#xa0;других программ, так что Tessera не&#xa0;может с&#xa0;ним связаться. Чтобы пользоваться Tessera в&#xa0;%1, установите его обычным способом.</translation>
+    </message>
+    <message>
+        <source>Added, waiting for you to allow it.</source>
+        <translation>Добавлено, ждёт вашего разрешения.</translation>
+    </message>
+    <message>
+        <source>%1 asks whether to add the extension. Confirm it there.</source>
+        <translation>%1 спрашивает, добавить ли расширение. Подтвердите это в&#xa0;браузере.</translation>
+    </message>
+    <message>
+        <source>Tessera fills passwords here once the extension is added.</source>
+        <translation>Tessera будет подставлять здесь пароли, когда вы добавите расширение.</translation>
+    </message>
+    <message>
+        <source>The extension for this browser is coming.</source>
+        <translation>Расширение для этого браузера скоро появится.</translation>
+    </message>
+    <message>
+        <source>Connected since %1</source>
+        <translation>Подключён с&#xa0;%1</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>Добавить в&#xa0;%1</translation>
+    </message>
+    <message>
+        <source>No browser was found on this computer. Tessera looks again when you come back to this page.</source>
+        <translation>На&#xa0;этом компьютере не&#xa0;найдено браузеров. Tessera поищет снова, когда вы вернётесь на&#xa0;эту страницу.</translation>
     </message>
 </context>
 <context>
@@ -1411,7 +1400,7 @@
         <location line="+2" />
         <location line="+222" />
         <source>optional</source>
-        <translation>Необязательные</translation>
+        <translation>Необязательно</translation>
     </message>
     <message>
         <location line="-201" />
@@ -1676,11 +1665,6 @@
         <translation>Имя поля</translation>
     </message>
     <message>
-        <location line="-839" />
-        <source>Add entry</source>
-        <translation>Новая запись</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>Save</source>
         <translation>Сохранить</translation>
@@ -1854,6 +1838,14 @@
         <source>The 2FA code is filled in. Add what is missing, then save.</source>
         <translation>Код 2FA заполнен. Добавьте недостающее и сохраните.</translation>
     </message>
+    <message>
+        <source>Give every custom field a name.</source>
+        <translation>Дайте название каждому пользовательскому полю.</translation>
+    </message>
+    <message>
+        <source>Two custom fields have the same name.</source>
+        <translation>Два пользовательских поля называются одинаково.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1923,6 +1915,10 @@
         <location line="+2" />
         <source>Move to trash</source>
         <translation>Переместить в корзину</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>Выбрано: %1</translation>
     </message>
 </context>
 <context>
@@ -2337,6 +2333,10 @@
         <source>These are easy to guess. Replace them with generated ones.</source>
         <translation>Их легко подобрать. Замените их сгенерированными.</translation>
     </message>
+    <message>
+        <source>No passwords to check yet</source>
+        <translation>Пока нет паролей для проверки</translation>
+    </message>
 </context>
 <context>
     <name>HiddenSpacesPage</name>
@@ -2600,6 +2600,10 @@
         <source>Link</source>
         <translation>Ссылка</translation>
     </message>
+    <message>
+        <source>Until %1</source>
+        <translation>До %1</translation>
+    </message>
 </context>
 <context>
     <name>ImportExport</name>
@@ -2712,8 +2716,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Firefox → Logins → Export</source>
-        <translation>Firefox → Логины → Экспорт</translation>
+        <source>Firefox → Passwords → Export</source>
+        <translation>Firefox → Пароли → Экспорт</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2782,8 +2786,8 @@
     </message>
     <message>
         <location line="+40" />
-        <source>Open Bitwarden → Tools → Export vault</source>
-        <translation>Откройте Bitwarden → Инструменты → Экспорт хранилища</translation>
+        <source>Open Bitwarden → Settings → Export vault</source>
+        <translation>Откройте Bitwarden → Настройки → Экспорт хранилища</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2964,11 +2968,6 @@
         <location line="+16" />
         <source>Export…</source>
         <translation>Экспорт…</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>Зашифровано вашим главным паролем. В хранилище сохраняется всё, включая вложения и прежние версии.</translation>
     </message>
     <message>
         <location line="+18" />
@@ -3503,12 +3502,12 @@
     <message>
         <location line="-87" />
         <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
-        <translation>Всё в хранилище, включая вложения и прежние версии. Зашифровано вашим главным паролем.</translation>
+        <translation>Всё в хранилище, включая вложения и прежние версии. Зашифровано вашим мастер-паролем.</translation>
     </message>
     <message>
         <location line="+25" />
         <source>Enter your master password to export.</source>
-        <translation>Введите главный пароль, чтобы экспортировать.</translation>
+        <translation>Введите мастер-пароль, чтобы экспортировать.</translation>
     </message>
     <message>
         <location line="+279" />
@@ -3644,6 +3643,34 @@
         <location line="+1" />
         <source>Country</source>
         <translation>Страна</translation>
+    </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>Изменят имеющуюся запись, старые значения останутся в истории: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>Отличаются от имеющейся записи, сохранятся обе: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>Уже есть в Tessera, повторно не импортируются: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>В корзине файла, не импортируются: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>Не получится импортировать: %1</translation>
+    </message>
+    <message>
+        <source>%1: choose the file to import</source>
+        <translation>%1: выберите файл для импорта</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
+        <translation>Экспорт зашифрован вашим мастер-паролем и содержит всё из хранилища, включая вложения и прежние версии.</translation>
     </message>
 </context>
 <context>
@@ -4107,7 +4134,7 @@
     <message>
         <location line="+122" />
         <source>Tessera keeps running in the background. Open it with the shortcut or from the application menu.</source>
-        <translation>Tessera продолжает работать в фоновом режиме. Откройте его с помощью ярлыка или из меню приложения.</translation>
+        <translation>Tessera продолжает работать в фоновом режиме. Откройте её сочетанием клавиш или из меню приложений.</translation>
     </message>
     <message>
         <location line="+868" />
@@ -4292,6 +4319,18 @@
         <location line="+0" />
         <source>Some devices are offline · synced %1</source>
         <translation>Некоторые устройства не в сети · синхронизировано %1</translation>
+    </message>
+    <message>
+        <source>Tessera cannot open your vault yet</source>
+        <translation>Tessera пока не может открыть хранилище</translation>
+    </message>
+    <message>
+        <source>Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.</source>
+        <translation>Её фоновая служба не запущена. Tessera продолжит сама, как только служба заработает. Если это не проходит, перезагрузите компьютер.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Попробовать ещё раз</translation>
     </message>
 </context>
 <context>
@@ -5059,14 +5098,6 @@
         <translation>Подключить</translation>
     </message>
     <message>
-        <source>With the Tessera extension for Firefox or Brave.</source>
-        <translation>С расширением Tessera для Firefox или Brave.</translation>
-    </message>
-    <message>
-        <source>Install</source>
-        <translation>Установить</translation>
-    </message>
-    <message>
         <location line="+29" />
         <source>Recover changes</source>
         <translation>Восстановление изменений</translation>
@@ -5147,16 +5178,6 @@
         <location line="+338" />
         <source>New group…</source>
         <translation>Новая группа…</translation>
-    </message>
-    <message>
-        <location line="-333" />
-        <source>Move up</source>
-        <translation>Вверх</translation>
-    </message>
-    <message>
-        <location line="+9" />
-        <source>Move down</source>
-        <translation>Двигаться вниз</translation>
     </message>
     <message>
         <location line="+12" />
@@ -5273,10 +5294,6 @@
         <translation>Импортируйте их из другого менеджера паролей или браузера.</translation>
     </message>
     <message>
-        <source>Install the Tessera extension for Firefox or Brave.</source>
-        <translation>Установите расширение Tessera для Firefox или Brave.</translation>
-    </message>
-    <message>
         <source>Next steps</source>
         <translation>Что дальше</translation>
     </message>
@@ -5315,6 +5332,34 @@
     <message>
         <source>Import</source>
         <translation>Импортировать</translation>
+    </message>
+    <message>
+        <source>Move left</source>
+        <translation>Сдвинуть влево</translation>
+    </message>
+    <message>
+        <source>Move right</source>
+        <translation>Сдвинуть вправо</translation>
+    </message>
+    <message>
+        <source>Added, waiting for you to allow it.</source>
+        <translation>Добавлено, ждёт вашего разрешения.</translation>
+    </message>
+    <message>
+        <source>%1 asks whether to add the extension. Confirm it there.</source>
+        <translation>%1 спрашивает, добавить ли расширение. Подтвердите это в&#xa0;браузере.</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>Добавить в&#xa0;%1</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension.</source>
+        <translation>С&#xa0;расширением Tessera.</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension. %1 asks you once.</source>
+        <translation>С&#xa0;расширением Tessera. %1 спросит один раз.</translation>
     </message>
 </context>
 <context>
@@ -5462,14 +5507,13 @@
         <translation>Отмена</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>%1 is back to the version from %2.</source>
-        <translation>%1: восстановлена версия от %2.</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>The entry</source>
         <translation>Запись</translation>
+    </message>
+    <message>
+        <source>%1 is back to the version in use until %2.</source>
+        <translation>%1: возвращена версия, которая была до %2.</translation>
     </message>
 </context>
 <context>
@@ -5533,7 +5577,7 @@
     <message>
         <location line="-380" />
         <source>No shortcut</source>
-        <translation>Нет ярлыка</translation>
+        <translation>Не задано</translation>
     </message>
     <message>
         <location line="+176" />
@@ -5548,7 +5592,7 @@
     <message>
         <location line="+46" />
         <source>Desktop shortcut settings</source>
-        <translation>Настройки ярлыка на рабочем столе</translation>
+        <translation>Сочетания клавиш в настройках системы</translation>
     </message>
     <message>
         <location line="-39" />
@@ -5558,7 +5602,7 @@
     <message>
         <location line="+47" />
         <source>No global shortcut service here. Bind a key to this command in your desktop settings:</source>
-        <translation>Здесь нет глобальной службы ярлыков. Привяжите клавишу к этой команде в настройках рабочего стола:</translation>
+        <translation>Здесь нет службы глобальных сочетаний клавиш. Назначьте клавишу этой команде в настройках системы:</translation>
     </message>
     <message>
         <location line="+15" />
@@ -6401,11 +6445,6 @@
     </message>
     <message>
         <location line="+1" />
-        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
-        <translation>%1 больше не активное окно. Автоматический ввод остановлен; ничего не скопировано.</translation>
-    </message>
-    <message>
-        <location line="+1" />
         <source>%1 lost the focus during Auto-Type. Typing stopped.</source>
         <translation>%1 больше не активное окно. Автоматический ввод остановлен.</translation>
     </message>
@@ -6767,7 +6806,7 @@
     <message>
         <location line="+1" />
         <source>Synced: %1 received, %2 sent</source>
-        <translation>Синхронизировано: %1 получен, %2 отправлен.</translation>
+        <translation>Синхронизировано: получено %1, отправлено %2</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6917,7 +6956,7 @@
     <message>
         <location line="+4" />
         <source>The global shortcut is not bound: {error}</source>
-        <translation>Глобальный ярлык не привязан: {error}.</translation>
+        <translation>Глобальное сочетание клавиш не назначено: {error}.</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6972,7 +7011,7 @@
     <message>
         <location line="+4" />
         <source>This desktop has no global shortcut service</source>
-        <translation>На этом рабочем столе нет глобальной службы ярлыков.</translation>
+        <translation>В этой системе нет службы глобальных сочетаний клавиш.</translation>
     </message>
     <message>
         <location line="+2" />
@@ -8061,6 +8100,34 @@
         <location filename="rust.cpp" line="+1"/>
         <source>The browser could not be opened</source>
         <translation>Не удалось открыть браузер</translation>
+    </message>
+    <message>
+        <source>This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.</source>
+        <translation>Пока вы редактировали запись, её изменили в другом месте. Сейчас в форме обе правки: проверьте их и сохраните ещё раз.</translation>
+    </message>
+    <message>
+        <source>No other device is ready to sync right now</source>
+        <translation>Сейчас ни одно другое устройство не готово к синхронизации</translation>
+    </message>
+    <message>
+        <source>The settings could not be saved. Check the free space on the disk.</source>
+        <translation>Не удалось сохранить настройки. Проверьте свободное место на диске.</translation>
+    </message>
+    <message>
+        <source>There is no space left on the disk. Free some space and try again.</source>
+        <translation>На диске не осталось места. Освободите место и попробуйте ещё раз.</translation>
+    </message>
+    <message>
+        <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
+        <translation>Не удалось прочитать или записать файл хранилища на этом компьютере. Попробуйте ещё раз. Если это повторяется, проверьте диск.</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>Не удалось изменить запуск при входе. Проверьте, что в папку настроек можно записывать.</translation>
+    </message>
+    <message>
+        <source>The website could not be opened. Check that a browser is installed.</source>
+        <translation>Не удалось открыть сайт. Проверьте, установлен ли браузер.</translation>
     </message>
 </context>
 <context>

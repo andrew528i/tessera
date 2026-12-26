@@ -14,7 +14,7 @@ import threading
 import time
 import urllib.request
 
-from e2e import Daemon, Marionette, Quiet, firefox_profile, install_manifests, wait
+from e2e import Daemon, Marionette, Quiet, add_extension, firefox_profile, install_manifests, wait
 
 CHROMIUM_ID = "fmjicmdijbdlkanalofapibkigndflbh"
 FIRST = "tessera.check@example.com"
@@ -505,7 +505,7 @@ def main():
             m = Marionette(2830)
             m.socket.settimeout(240)
             m.call("WebDriver:NewSession", capabilities={"pageLoadStrategy": "eager", "timeouts": {"pageLoad": 25000, "script": 20000}})
-            m.call("Addon:Install", path=arguments.extension, temporary=True)
+            add_extension(m, arguments.extension)
             time.sleep(2)
             pair_firefox(m, desk)
             browser = Firefox(m)

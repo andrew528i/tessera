@@ -4,7 +4,7 @@ use std::thread;
 use std::time::Duration;
 
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt, KeyButMask, Window};
+use x11rb::protocol::xproto::{Atom, AtomEnum, ClientMessageEvent, ConnectionExt, EventMask, KeyButMask, Window};
 use x11rb::protocol::xtest::ConnectionExt as XtestExt;
 use x11rb::rust_connection::RustConnection;
 
@@ -14,14 +14,17 @@ use crate::platform::TypeFailure;
 
 const KEY_PRESS: u8 = 2;
 const KEY_RELEASE: u8 = 3;
-const MAPPING_SETTLE: Duration = Duration::from_millis(30);
-const KEY_SETTLE: Duration = Duration::from_millis(40);
+const MAPPING_SETTLE: Duration = Duration::from_millis(100);
+const KEY_SETTLE: Duration = Duration::from_millis(25);
+const FOCUS_RETURN: Duration = Duration::from_millis(150);
+const PORTION_SETTLE: Duration = Duration::from_millis(500);
 const KEYCODE_FILE: &str = "x11-keycode";
 const CAPS_LOCK: u32 = 0xFFE5;
 const LOCK_WAIT: Duration = Duration::from_secs(1);
 const PREFIX: &str = "x11:";
+const POINTER_ROOT: Window = 1;
 
-static WATCHER: Mutex<Option<(RustConnection, Window, Atoms)>> = Mutex::new(None);
+static WATCHER: Mutex<Option<(RustConnection, Window)>> = Mutex::new(None);
 
 pub fn available() -> bool {
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty());
@@ -38,12 +41,29 @@ fn failure(what: &str, error: impl std::fmt::Display) -> TypeFailure {
     TypeFailure::offer(crate::native::tr("The desktop stopped accepting keys. Auto-Type stopped."))
 }
 
-fn spare(keysyms: &[u32], per: usize, first: u8) -> Option<u8> {
-    keysyms
-        .chunks_exact(per)
-        .position(|row| row.iter().all(|symbol| *symbol == 0))
-        .and_then(|index| u8::try_from(index).ok())
-        .and_then(|index| first.checked_add(index))
+fn spares(keysyms: &[u32], per: usize, first: u8) -> Vec<u8> {
+    let rows = keysyms.chunks_exact(per).enumerate();
+    rows.filter(|(_, row)| row.iter().all(|symbol| *symbol == 0)).filter_map(|(index, _)| first.checked_add(u8::try_from(index).ok()?)).collect()
+}
+
+fn portions(symbols: &[u32], room: usize) -> Vec<(Vec<u32>, &[u32])> {
+    let mut portions = Vec::new();
+    let mut start = 0;
+    let mut distinct = Vec::new();
+    for (index, symbol) in symbols.iter().enumerate() {
+        if distinct.contains(symbol) {
+            continue;
+        }
+        if distinct.len() == room {
+            portions.push((std::mem::take(&mut distinct), &symbols[start..index]));
+            start = index;
+        }
+        distinct.push(*symbol);
+    }
+    if !distinct.is_empty() {
+        portions.push((distinct, &symbols[start..]));
+    }
+    portions
 }
 
 fn ours(row: &[u32]) -> bool {
@@ -78,23 +98,33 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
         .reply()
         .map_err(|error| failure("keyboard mapping", error))?;
     let per = usize::from(mapping.keysyms_per_keycode);
-    let Some(keycode) = (per > 0).then(|| spare(&mapping.keysyms, per, setup.min_keycode)).flatten() else {
+    let keycodes = if per > 0 { spares(&mapping.keysyms, per, setup.min_keycode) } else { Vec::new() };
+    if keycodes.is_empty() {
         eprintln!("X11 has no free keycode to type with");
         return Err(TypeFailure::offer(crate::native::tr("Auto-Type is not available here. Copy the value instead.")));
     };
+    thread::sleep(FOCUS_RETURN);
+    if live() && !allowed() {
+        activate(&connection, root, &super::typing_window())?;
+    }
     if !focused_blocking(live, allowed)? {
         return Ok(());
     }
-    let blank = vec![0u32; per];
+    let symbols: Vec<u32> = text.chars().map(keysym).collect();
+    let portions = portions(&symbols, keycodes.len());
+    let borrowed = &keycodes[..portions.iter().map(|(distinct, _)| distinct.len()).max().unwrap_or_default()];
     if let Some(path) = runtime_file(KEYCODE_FILE) {
-        let _ = write_private(&path, &format!("{}\n{keycode}\n", display()));
+        let lines: Vec<String> = std::iter::once(display()).chain(borrowed.iter().map(u8::to_string)).collect();
+        let _ = write_private(&path, &(lines.join("\n") + "\n"));
     }
-    let map = |keysyms: &[u32]| -> Result<(), TypeFailure> {
-        connection
-            .change_keyboard_mapping(1, keycode, per as u8, keysyms)
-            .map_err(|error| failure("keyboard mapping", error))?
-            .check()
-            .map_err(|error| failure("keyboard mapping", error))?;
+    let map = |symbols: &[u32]| -> Result<(), TypeFailure> {
+        for (index, keycode) in borrowed.iter().enumerate() {
+            connection
+                .change_keyboard_mapping(1, *keycode, per as u8, &vec![symbols.get(index).copied().unwrap_or_default(); per])
+                .map_err(|error| failure("keyboard mapping", error))?
+                .check()
+                .map_err(|error| failure("keyboard mapping", error))?;
+        }
         connection.flush().map_err(|error| failure("flush", error))
     };
     let fake_key = |kind: u8, code: u8| -> Result<(), TypeFailure> {
@@ -105,7 +135,6 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
             .map_err(|error| failure("key", error))?;
         connection.flush().map_err(|error| failure("flush", error))
     };
-    let fake = |kind: u8| fake_key(kind, keycode);
     let caps_lock_key = mapping
         .keysyms
         .chunks_exact(per)
@@ -117,35 +146,29 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
     };
     let caps_lock_was_on = caps_lock(&connection, root) == Some(true);
     let mut typed = if caps_lock_was_on && !toggle(false) { Err(caps_lock_refused()) } else { Ok(()) };
-    let ready = typed.is_ok();
-    for character in text.chars() {
-        if !ready || !live() {
-            break;
-        }
-        if !allowed() {
-            typed = Err(TypeFailure::window_changed());
-            break;
-        }
-        let symbol = keysym(character);
-        typed = map(&vec![symbol; per]).and_then(|()| {
+    if typed.is_ok() {
+        typed = portions.iter().try_for_each(|(distinct, symbols)| {
+            map(distinct)?;
             thread::sleep(MAPPING_SETTLE);
-            let pressed = fake(KEY_PRESS);
-            let released = fake(KEY_RELEASE);
-            thread::sleep(KEY_SETTLE);
-            pressed.and(released)
+            for symbol in *symbols {
+                if !live() {
+                    return Ok(());
+                }
+                if !allowed() {
+                    return Err(TypeFailure::window_changed());
+                }
+                let keycode = distinct.iter().position(|known| known == symbol).map(|index| borrowed[index]).unwrap_or_default();
+                fake_key(KEY_PRESS, keycode).and(fake_key(KEY_RELEASE, keycode))?;
+                thread::sleep(KEY_SETTLE);
+            }
+            thread::sleep(PORTION_SETTLE);
+            Ok(())
         });
-        let cleared = map(&blank);
-        if typed.is_ok() {
-            typed = cleared;
-        }
-        if typed.is_err() {
-            break;
-        }
     }
     if caps_lock_was_on && caps_lock(&connection, root) == Some(false) && !toggle(true) {
         eprintln!("Cannot turn Caps Lock back on after Auto-Type");
     }
-    if map(&blank).is_ok()
+    if map(&[]).is_ok()
         && let Some(path) = runtime_file(KEYCODE_FILE)
     {
         let _ = fs::remove_file(path);
@@ -162,26 +185,26 @@ pub fn repair_keymap() {
     };
     let _ = fs::remove_file(&path);
     let mut lines = text.lines();
-    let (Some(saved), Some(Ok(keycode))) = (lines.next(), lines.next().map(str::parse::<u8>)) else {
-        return;
-    };
-    if saved != display() || !available() {
+    if lines.next().is_none_or(|saved| saved != display()) || !available() {
         return;
     }
     let Ok((connection, _)) = x11rb::connect(None) else {
         return;
     };
-    let Some(mapping) = connection.get_keyboard_mapping(keycode, 1).ok().and_then(|cookie| cookie.reply().ok()) else {
-        return;
-    };
-    let per = usize::from(mapping.keysyms_per_keycode);
-    if per == 0 || !ours(&mapping.keysyms) {
-        return;
+    let mut cleared = false;
+    for keycode in lines.filter_map(|line| line.parse::<u8>().ok()) {
+        let Some(mapping) = connection.get_keyboard_mapping(keycode, 1).ok().and_then(|cookie| cookie.reply().ok()) else {
+            continue;
+        };
+        let per = usize::from(mapping.keysyms_per_keycode);
+        if per == 0 || !ours(&mapping.keysyms) {
+            continue;
+        }
+        cleared |= connection.change_keyboard_mapping(1, keycode, per as u8, &vec![0u32; per]).ok().and_then(|cookie| cookie.check().ok()).is_some();
     }
-    let blank = vec![0u32; per];
-    if connection.change_keyboard_mapping(1, keycode, per as u8, &blank).ok().and_then(|cookie| cookie.check().ok()).is_some() {
+    if cleared {
         let _ = connection.flush();
-        eprintln!("Cleared the key an interrupted Auto-Type left in the keyboard map");
+        eprintln!("Cleared the keys an interrupted Auto-Type left in the keyboard map");
     }
 }
 
@@ -193,6 +216,7 @@ struct Atoms {
     gtk_id: Atom,
     desktop: Atom,
     pid: Atom,
+    state: Atom,
     utf8: Atom,
 }
 
@@ -207,6 +231,7 @@ impl Atoms {
             gtk_id: atom("_GTK_APPLICATION_ID")?,
             desktop: atom("_KDE_NET_WM_DESKTOP_FILE")?,
             pid: atom("_NET_WM_PID")?,
+            state: atom("WM_STATE")?,
             utf8: atom("UTF8_STRING")?,
         })
     }
@@ -235,7 +260,7 @@ pub fn active_target() -> Option<Option<(String, String, String, String)>> {
     let (connection, screen_number) = x11rb::connect(None).ok()?;
     let root = connection.setup().roots[screen_number].root;
     let atoms = Atoms::intern(&connection)?;
-    let window = active_window(&connection, root, &atoms)?;
+    let window = keyboard_window(&connection, root, &atoms).or_else(|| active_window(&connection, root, &atoms))?;
     if number_property(&connection, window, atoms.pid, AtomEnum::CARDINAL) == Some(std::process::id()) {
         return Some(None);
     }
@@ -255,11 +280,49 @@ pub fn active_target() -> Option<Option<(String, String, String, String)>> {
     Some(Some((format!("{PREFIX}{window}"), caption, class, desktop)))
 }
 
-fn watcher() -> Option<(RustConnection, Window, Atoms)> {
+fn watcher() -> Option<(RustConnection, Window)> {
     let (connection, screen_number) = x11rb::connect(None).ok()?;
     let root = connection.setup().roots[screen_number].root;
-    let atoms = Atoms::intern(&connection)?;
-    Some((connection, root, atoms))
+    Some((connection, root))
+}
+
+fn activate(connection: &impl Connection, root: Window, window: &str) -> Result<(), TypeFailure> {
+    let (Some(window), Some(atoms)) = (window.strip_prefix(PREFIX).and_then(|id| id.parse::<Window>().ok()), Atoms::intern(connection)) else {
+        return Ok(());
+    };
+    let request = ClientMessageEvent::new(32, window, atoms.active, [2, 0, 0, 0, 0]);
+    connection
+        .send_event(false, root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, request)
+        .map_err(|error| failure("window", error))?;
+    connection.flush().map_err(|error| failure("flush", error))
+}
+
+fn focused_window(connection: &impl Connection) -> Option<Window> {
+    connection.get_input_focus().ok()?.reply().ok().map(|reply| reply.focus)
+}
+
+fn keyboard_window(connection: &impl Connection, root: Window, atoms: &Atoms) -> Option<Window> {
+    let mut window = focused_window(connection)?;
+    while window > POINTER_ROOT && window != root {
+        if connection.get_property(false, window, atoms.state, AtomEnum::ANY, 0, 0).ok()?.reply().ok()?.type_ != u32::from(AtomEnum::NONE) {
+            return Some(window);
+        }
+        window = connection.query_tree(window).ok()?.reply().ok()?.parent;
+    }
+    None
+}
+
+fn belongs_to(connection: &impl Connection, root: Window, mut window: Window, expected: Window) -> bool {
+    while window > POINTER_ROOT && window != root {
+        if window == expected {
+            return true;
+        }
+        let Some(parent) = connection.query_tree(window).ok().and_then(|cookie| cookie.reply().ok()).map(|reply| reply.parent) else {
+            return false;
+        };
+        window = parent;
+    }
+    false
 }
 
 pub fn is_active(window: &str) -> bool {
@@ -270,14 +333,14 @@ pub fn is_active(window: &str) -> bool {
     if cached.is_none() {
         *cached = watcher();
     }
-    let Some((connection, root, atoms)) = cached.as_ref() else {
+    let Some((connection, root)) = cached.as_ref() else {
         return false;
     };
-    let active = active_window(connection, *root, atoms);
-    if active.is_none() {
-        *cached = None;
+    if let Some(window) = focused_window(connection) {
+        return belongs_to(connection, *root, window, expected);
     }
-    active == Some(expected)
+    *cached = None;
+    false
 }
 
 #[cfg(test)]
@@ -289,9 +352,16 @@ mod tests {
         let used = [0x61, 0x41, 0, 0];
         let free = [0, 0, 0, 0];
         let keysyms: Vec<u32> = [used, used, free, used].concat();
-        assert_eq!(spare(&keysyms, 4, 8), Some(10));
-        assert_eq!(spare(&[used, used].concat(), 4, 8), None, "a real key is never overwritten");
-        assert_eq!(spare(&[], 4, 8), None);
+        assert_eq!(spares(&keysyms, 4, 8), [10]);
+        assert!(spares(&[used, used].concat(), 4, 8).is_empty(), "a real key is never overwritten");
+        assert!(spares(&[], 4, 8).is_empty());
+    }
+
+    #[test]
+    fn a_text_is_typed_in_portions_that_fit_the_unused_keys() {
+        assert_eq!(portions(&[1, 2, 1, 2], 2), [(vec![1, 2], &[1, 2, 1, 2][..])], "the keys change once for the whole text");
+        assert_eq!(portions(&[1, 2, 1, 3, 1, 2], 2), [(vec![1, 2], &[1, 2, 1][..]), (vec![3, 1], &[3, 1][..]), (vec![2], &[2][..])]);
+        assert!(portions(&[], 2).is_empty());
     }
 
     #[test]

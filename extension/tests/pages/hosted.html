@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hosted checkout</title>
+</head>
+<body>
+  <h1>Pay the shop</h1>
+  <form onsubmit="return false">
+    <h2>Contact information</h2>
+    <label>Email <input type="text" id="email" name="email" autocomplete="email" value="guest@example.com" disabled></label>
+    <h2>Payment method</h2>
+    <fieldset>
+      <legend>Card information</legend>
+      <input type="text" id="cardNumber" name="cardNumber" autocomplete="cc-number" placeholder="1234 1234 1234 1234" aria-label="Card number" inputmode="numeric">
+      <input type="text" id="cardExpiry" name="cardExpiry" autocomplete="cc-exp" placeholder="MM / YY" aria-label="Expiration" inputmode="numeric">
+      <input type="text" id="cardCvc" name="cardCvc" autocomplete="cc-csc" placeholder="CVC" aria-label="Security code" inputmode="numeric">
+    </fieldset>
+    <label>Name on card <input type="text" id="billingName" name="billingName" autocomplete="cc-name" placeholder="First and last name"></label>
+    <label>Billing information <select id="billingCountry" name="billingCountry" autocomplete="billing country"><option value="AM">Armenia</option><option value="FI" selected>Finland</option></select></label>
+    <button type="submit">Pay</button>
+  </form>
+</body>
+</html>

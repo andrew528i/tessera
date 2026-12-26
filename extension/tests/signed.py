@@ -12,9 +12,13 @@ SOURCE = EXTENSION / "browser"
 
 def main():
     release = sys.argv[1:] == ["--release"]
+    if not SIGNED.is_file():
+        raise SystemExit(f"{SIGNED} is missing, a package without it cannot offer the extension")
     if hashlib.sha256(SIGNED.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{SIGNED} is not the file whose hash is written in this test")
     with zipfile.ZipFile(SIGNED) as archive:
+        if not {"META-INF/mozilla.rsa", "META-INF/cose.sig"} & set(archive.namelist()):
+            raise SystemExit(f"{SIGNED} carries no signature of Mozilla")
         names = [name for name in archive.namelist() if not name.endswith("/") and not name.startswith("META-INF/")]
         signed = {"manifest.firefox.json" if name == "manifest.json" else name: archive.read(name) for name in names}
     source = {path.relative_to(SOURCE).as_posix(): path.read_bytes() for path in SOURCE.rglob("*") if path.is_file() and path.name != "manifest.chromium.json"}

@@ -420,7 +420,7 @@
     <string name="import_error_unsupported_line">Выберите файл, экспортированный из одного из приложений выше</string>
     <string name="import_error_restricted_title">Этот файл открывается только в Bitwarden</string>
     <string name="import_error_restricted_line">Экспортируйте его снова и выберите «Защищённый паролем» JSON</string>
-    <string name="import_error_restricted_step1">Откройте Bitwarden → Инструменты → Экспорт хранилища</string>
+    <string name="import_error_restricted_step1">Откройте Bitwarden → Настройки → Экспорт хранилища</string>
     <string name="import_error_restricted_step2">Выберите формат файла JSON и «Защищённый паролем»</string>
     <string name="import_error_restricted_step3">Введите пароль файла и экспортируйте</string>
     <string name="import_how">Как?</string>

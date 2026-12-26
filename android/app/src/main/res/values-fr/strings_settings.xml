@@ -396,7 +396,7 @@
     <string name="import_error_unsupported_line">Choisissez un fichier exporté depuis l’une des applications ci-dessus</string>
     <string name="import_error_restricted_title">Ce fichier ne s’ouvre que dans Bitwarden</string>
     <string name="import_error_restricted_line">Exportez-le à nouveau et choisissez le JSON « Protégé par mot de passe »</string>
-    <string name="import_error_restricted_step1">Ouvrez Bitwarden → Outils → Exporter le coffre</string>
+    <string name="import_error_restricted_step1">Ouvrez Bitwarden → Réglages → Exporter le coffre</string>
     <string name="import_error_restricted_step2">Choisissez Format de fichier : JSON et « Protégé par mot de passe »</string>
     <string name="import_error_restricted_step3">Saisissez un mot de passe de fichier et exportez</string>
     <string name="import_how">Comment ?</string>

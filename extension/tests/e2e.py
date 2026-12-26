@@ -108,6 +108,26 @@ class Marionette:
         self.call("WebDriver:ReleaseActions")
 
 
+def welcome_tab(m, seconds=6):
+    here = m.call("WebDriver:GetWindowHandle")["value"]
+    handles = lambda: (lambda found: found if isinstance(found, list) else found["value"])(m.call("WebDriver:GetWindowHandles"))
+    try:
+        other = wait("the welcome page", lambda: next((handle for handle in handles() if handle != here), None), seconds)
+    except AssertionError:
+        return None
+    return here, other
+
+
+def add_extension(m, path):
+    m.call("Addon:Install", path=path, temporary=True)
+    found = welcome_tab(m)
+    if found:
+        here, other = found
+        m.call("WebDriver:SwitchToWindow", handle=other, focus=True)
+        m.call("WebDriver:CloseWindow")
+        m.call("WebDriver:SwitchToWindow", handle=here, focus=True)
+
+
 def wait(what, check, seconds=15):
     deadline = time.time() + seconds
     while True:
@@ -397,7 +417,7 @@ def main():
         if langpack.exists():
             m.call("Addon:Install", path=str(langpack), temporary=True)
             time.sleep(3)
-        m.call("Addon:Install", path=arguments.extension, temporary=True)
+        add_extension(m, arguments.extension)
         b = Browser(m, shots)
         empty = lambda found: all(not field["value"] for field in found.values())
 
@@ -575,7 +595,8 @@ def main():
             check("clicking elsewhere closes the menu", wait("the menu to close", lambda: b.inline()["menu"] is None))
             b.open(other + "/login.html")
             b.click("document.getElementById('username')")
-            check("a site without saved logins shows no menu at all", b.no_menu())
+            view = wait("the reason", lambda: (lambda view: view if view and view["state"] == "menu_empty" else None)(b.menu_view()), 8)
+            check("a site without saved logins says so on a click", view["rows"] == [], view)
 
         def inline_negative():
             b.open(site + "/plain.html")
@@ -755,6 +776,26 @@ def main():
             b.pick()
             split = wait("the split card fill", lambda: b.values("return document.getElementById('number').value ? ['number', 'month', 'year', 'cvc'].map((id) => document.getElementById(id).value) : null;"))
             check("split month and year selects are chosen", split == ["4111111111111111", "8", "29", "123"], split)
+
+        def popup_cards():
+            b.open(site + "/payment.html?frames=one:provider:sandboxed")
+            time.sleep(1)
+            b.popup()
+            state = b.popup_state(lambda state: CARD in state.get("logins", []))
+            b.shot_popup("popup-cards")
+            check("the popup lists the cards when a frame Tessera cannot fill asks for one", state["logins"][0] == CARD and state["section"].startswith(english("yourCards")), state)
+            b.press(CTRL, "c")
+            toast = wait("the copy", lambda: b.popup_run("return page.getElementById('toast').textContent || null;"))
+            check("and copies the card number", toast.startswith(english("copiedCardNumber")), toast)
+            b.close_popup()
+            b.open(site + "/login.html")
+            b.popup()
+            state = b.popup_state(lambda state: "logins" in state)
+            check("a page without a payment form lists no cards", CARD not in state["logins"], state)
+            b.type("visa")
+            state = b.popup_state(lambda state: CARD in state.get("logins", []))
+            check("a search finds the card on any page", CARD in state["logins"], state)
+            b.close_popup()
 
         def billing():
             created.append(create(desk, "card", [("title", "Billing Visa"), ("card.holder", "Alex Doe"), ("card.number", "5555 5555 5555 4444"), ("card.expiry", "09/30"),
@@ -1223,7 +1264,14 @@ def main():
             b.press(ENTER)
             kept = wait("the reload", lambda: b.popup_run("return page.getElementById('edit-problem').hidden ? page.getElementById('edit-password').value : null;"))
             check("loading the new values keeps what the user typed", kept == "typed-Secret-11", kept)
+            desk.call({"op": "lock"})
             b.popup_run("page.getElementById('edit-title').focus(); return true;")
+            b.press(ENTER)
+            shown = wait("the locked line", lambda: b.popup_run("const area = page.getElementById('edit-problem'); return area.hidden ? null : area.textContent;"))
+            kept = b.popup_run("return page.getElementById('edit-password').value;")
+            check("an edit saved while locked says so and keeps what was typed", english("lockedTitle") in shown and kept == "typed-Secret-11", (shown, kept))
+            desk.call({"op": "unlock", "password": arguments.password})
+            wait("the line to go", lambda: b.popup_run("return page.getElementById('edit-problem').hidden || null;"))
             b.press(ENTER)
             wait("the outcome", lambda: b.popup_run("return page.getElementById('editor').hidden && page.getElementById('toast').textContent || null;"))
             check("after loading the new values the edit is saved", desk.call({"op": "reveal", "id": target, "field": "password"})["value"] == "typed-Secret-11")
@@ -1243,7 +1291,7 @@ def main():
             for name, run in [("popup", popup_fill), ("popup search", popup_search_and_copy), ("popup states", popup_states),
                               ("inline login", inline_login), ("menu on focus", inline_focus), ("page dialog", inline_dialog), ("inline negative", inline_negative), ("clickjacking", inline_clickjacking),
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
-                              ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
+                              ("one-time code", one_time_code), ("cards", cards), ("popup cards", popup_cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
                               ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout), ("keyboard", keyboard), ("modal and late field", modal_and_late), ("dialling code beside", dial_beside), ("phone sign-in", phone_sign_in), ("masked phone", masked_checkout),
                               ("keyboard opening", keyboard_open), ("fresh data", fresh_data), ("code after login", code_after_login), ("saving", saving), ("popup editing", popup_editing)]:

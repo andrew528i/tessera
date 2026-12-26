@@ -160,7 +160,7 @@ Rectangle {
         radius: theme.radiusM
         visible: fieldInput.text.length > 0
         activeFocusOnTab: visible
-        border.width: activeFocus ? 1 : 0
+        border.width: activeFocus && theme.keyboard ? 1 : 0
         border.color: theme.highlight
         color: clearMouse.containsMouse ? Qt.rgba(theme.windowText.r, theme.windowText.g, theme.windowText.b, 0.08) : "transparent"
 

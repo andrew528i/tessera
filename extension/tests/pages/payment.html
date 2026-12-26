@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pay the shop</title>
+  <style>
+    iframe { display: block; border: 1px solid #ccc; padding: 6px 10px; margin: 8px 0; }
+    .unseen { opacity: 0; }
+  </style>
+</head>
+<body>
+  <h1>Pay the shop</h1>
+  <p>Order 1001</p>
+  <div id="frames"></div>
+  <script>
+    "use strict";
+    const params = new URLSearchParams(location.search);
+    const origins = { provider: "http://localhost:", foreign: "http://127.0.0.3:", self: "http://127.0.0.1:" };
+    const holder = document.getElementById("frames");
+    window.cardFrames = {};
+    const elements = new Map();
+    for (const [index, wanted] of (params.get("frames") ?? "").split(",").filter(Boolean).entries()) {
+      const [part, origin = "provider", look = ""] = wanted.split(":");
+      const frame = document.createElement("iframe");
+      frame.id = `frame-${index}`;
+      frame.width = part === "nest" ? 600 : 340;
+      frame.height = part === "nest" ? 260 : 18;
+      frame.className = look;
+      if (look === "sandboxed") {
+        frame.sandbox = "allow-scripts";
+      }
+      const inner = part === "nest" ? `/payment.html?frames=${encodeURIComponent(params.get("inner"))}` : `/payframe.html?part=${part}`;
+      frame.src = origins[origin] + location.port + inner;
+      holder.append(frame);
+      elements.set(frame.id, frame);
+    }
+    addEventListener("message", (event) => {
+      if (event.data?.tessera !== "card") {
+        return;
+      }
+      for (const [id, frame] of elements) {
+        if (frame.contentWindow !== event.source) {
+          continue;
+        }
+        const path = event.data.path ? `${id}/${event.data.path}` : id;
+        const box = frame.getBoundingClientRect();
+        const shift = { x: box.left + frame.clientLeft + 10, y: box.top + frame.clientTop + 6 };
+        const spots = Object.fromEntries(Object.entries(event.data.spots).map(([name, spot]) => [name, { value: spot.value, x: spot.x + shift.x, y: spot.y + shift.y }]));
+        window.cardFrames[path] = spots;
+        if (parent !== window) {
+          parent.postMessage({ tessera: "card", path, spots }, "*");
+        }
+      }
+    });
+  </script>
+</body>
+</html>

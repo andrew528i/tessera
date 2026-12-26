@@ -22,6 +22,9 @@ Window {
     property var status: ({})
     property var entries: []
     property var groupPaths: []
+    readonly property var grouped: Groups.buildGroups(entries, groupPaths, ungrouped)
+    property var siteIcons: ({})
+    property int iconRevision: 0
     property bool entriesLoaded: false
     property var currentGroup: ""
     property string searchText: ""
@@ -91,6 +94,9 @@ Window {
     property string chooseGroup: ""
     property var chooseTicked: ({})
     property string messageText: ""
+    property string undoMessage: ""
+    property double clock: Date.now()
+    readonly property double now: status.now ? Number(status.now) : clock
     property bool taskPending: false
     property bool taskUndo: false
     property bool messageError: false
@@ -138,6 +144,7 @@ Window {
             recordingShortcut = false
         }
     }
+    onVisibilityChanged: if (main.visibility === Window.Maximized || main.visibility === Window.FullScreen) Qt.callLater(showNormal)
     property string lastError: ""
     property bool throttled: false
     property int throttleSeconds: 0
@@ -148,7 +155,6 @@ Window {
     property bool newerFormatOpen: false
     property bool deleteConfirmOpen: false
     property var deleteConfirmPaths: []
-    property var importRowDetails: ({})
     readonly property string updateUrl: "https://andrew528i.github.io/tessera/"
     property bool duplicateOpen: false
     property string duplicatePath: ""
@@ -179,8 +185,9 @@ Window {
     property bool locked: false
     property string form: "locked"
     readonly property bool setup: form === "setup"
-    readonly property int roomWidth: Screen.desktopAvailableWidth > 0 ? Screen.desktopAvailableWidth - 2 * theme.spaceHuge : 1080
-    readonly property int roomHeight: Screen.desktopAvailableHeight > 0 ? Screen.desktopAvailableHeight - 2 * theme.spaceHuge : 720
+    readonly property bool panelsUnknown: Screen.desktopAvailableWidth === Screen.width && Screen.desktopAvailableHeight === Screen.height
+    readonly property int roomWidth: roomOf(Screen.desktopAvailableWidth, panelsUnknown, 1080)
+    readonly property int roomHeight: roomOf(Screen.desktopAvailableHeight, panelsUnknown, 720)
     readonly property int wantedWidth: Math.min(roomWidth, setup ? 880 : form === "locked" ? unlock.formWidth + 2 * theme.windowMargin : 1080)
     readonly property int wantedHeight: Math.min(roomHeight, setup ? welcome.wantedHeight : form === "locked" ? Math.ceil(unlock.contentHeight) + 2 * theme.windowMargin : 720)
     onWantedWidthChanged: Qt.callLater(fit)
@@ -192,14 +199,17 @@ Window {
     function onScreen(wanted, size, start, room) {
         return Math.max(start, Math.min(wanted, start + room - size))
     }
+    function centred(start, size, wanted) {
+        return start + Math.trunc((size - wanted) / 2)
+    }
     function fit() {
         const sameStep = setup && width === wantedWidth && !setupStepTimer.running
         if (sameStep && welcome.fits) {
             return
         }
         if (width !== wantedWidth || height !== wantedHeight || maximumWidth !== wantedWidth || maximumHeight !== wantedHeight) {
-            const left = onScreen(x + Math.round((width - wantedWidth) / 2), wantedWidth, Screen.virtualX, Screen.width)
-            const top = sameStep ? y : onScreen(y + Math.round((height - wantedHeight) / 2), wantedHeight, Screen.virtualY, Screen.height)
+            const left = onScreen(centred(x, width, wantedWidth), wantedWidth, Screen.virtualX, Screen.width)
+            const top = sameStep ? y : onScreen(centred(y, height, wantedHeight), wantedHeight, Screen.virtualY, Screen.height)
             minimumWidth = 0
             minimumHeight = 0
             maximumWidth = wantedWidth
@@ -236,8 +246,10 @@ Window {
         }
     }
     signal unlockedNow()
+    signal secretsForgotten()
     signal historyReloaded()
     property string pendingShowPath: ""
+    property string savedPath: ""
     property var importSources: []
     readonly property string ungrouped: "\u0000general"
     readonly property color errorColor: theme.danger
@@ -295,6 +307,7 @@ Window {
         ignoreUnknownSignals: true
         function onSettingsChanged() { main.reloadSettings() }
         function onStatusChanged() { main.reloadStatus() }
+        function onUndoAvailableChanged() { main.undoMessage = main.api.undoAvailable ? main.messageText : "" }
         function onWebsiteIconReady(site, icon, quality) { main.setWebsiteIcon(site, icon, quality) }
         function onImportOnboarding() { main.section = "importExport"; importExportPage.view.startOnboarding() }
         function onImportRowReady(details) { main.setImportRowDetails(JSON.parse(details)) }
@@ -347,6 +360,18 @@ Window {
         function onSystemSchemeChanged() { main.applyTheme() }
     }
 
+    Timer {
+        interval: 30000
+        repeat: true
+        triggeredOnStart: true
+        running: main.visible
+        onTriggered: main.clock = Date.now()
+    }
+
+    function roomOf(available, unknown, fallback) {
+        return available > 0 ? available - 2 * theme.spaceHuge - (unknown ? theme.panelRoom : 0) : fallback
+    }
+
     function present() {
         if (main.visibility === Window.Minimized) {
             main.hide()
@@ -381,6 +406,7 @@ Window {
         recordingShortcut = false
         openSection(section)
         openPendingImport()
+        Qt.callLater(holdKeyboard)
     }
 
     function systemDarkNow() {
@@ -441,6 +467,12 @@ Window {
                 fit()
                 ready = true
             }
+        }
+        if (status.unreachable === true) {
+            locked = true
+            form = "locked"
+            sized = true
+            ready = true
         }
         const unlocked = !!(status.known && status.vault && status.unlocked)
         if (unlocked && !wasUnlocked) {
@@ -625,8 +657,20 @@ Window {
         listen = ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
         invite = null
         pendingImportPath = ""
+        pendingShowPath = ""
+        savedPath = ""
+        generating = false
+        searchText = ""
+        currentGroup = ""
         chooseEntriesOpen = false
         chooseTicked = ({})
+        deleteConfirmOpen = false
+        deleteConfirmPaths = []
+        purgePath = ""
+        emptyTrashOpen = false
+        renameDeviceOpen = false
+        removeDeviceOpen = false
+        newerFormatOpen = false
         duplicateOpen = false
         totpOffer = null
         if (totpOfferDialog.opened) {
@@ -658,6 +702,7 @@ Window {
             countdownTimer.stop()
             showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
         }
+        secretsForgotten()
     }
 
     function selectSection(name) {
@@ -697,10 +742,11 @@ Window {
     }
 
     function setEntries(list, groups) {
+        siteIcons = ({})
         entries = list.map(entry => Object.assign({ "tags": "", "sites": "", "iconQuality": 0 }, entry))
         groupPaths = groups !== undefined && groups !== null ? groups : []
         entriesLoaded = true
-        const built = Groups.buildGroups(entries, groupPaths, ungrouped)
+        const built = grouped
         if (pendingGroupSelect.length > 0 && built.groups.indexOf(pendingGroupSelect) >= 0) {
             currentGroup = pendingGroupSelect
             pendingGroupSelect = ""
@@ -711,10 +757,26 @@ Window {
         if (detailsEntry.path) {
             const fresh = entries.find(entry => entry.path === detailsEntry.path)
             if (fresh) {
+                const changed = detailsLoaded && fresh.modified !== detailsEntry.modified
                 detailsEntry = Object.assign({}, detailsEntry, fresh)
-            } else if (!editing) {
-                detailsEntry = ({})
+                if (changed) {
+                    refreshDetails()
+                    if (detailsTab === "history") {
+                        api.loadHistory(selectedPath)
+                    }
+                }
+            } else if (!editing && pendingShowPath !== detailsEntry.path) {
+                selectedPath = ""
             }
+        }
+        const saved = savedPath.length > 0 && !!itemById(savedPath).path ? savedPath : ""
+        if (saved.length > 0) {
+            savedPath = ""
+            if (!filtered().some(entry => entry.path === saved)) {
+                searchText = ""
+                currentGroup = ""
+            }
+            passwords.showEntryClear(filtered().findIndex(entry => entry.path === saved))
         }
         if (currentGroup.length > 0 || searchText.trim().length > 0) {
             pruneSelection()
@@ -778,7 +840,7 @@ Window {
     onCurrentGroupChanged: pruneSelection()
 
     function groupList() {
-        return Groups.buildGroups(entries, groupPaths, ungrouped).groups
+        return grouped.groups
     }
 
     function selectEntry(path) {
@@ -796,6 +858,14 @@ Window {
         detailsLoaded = false
         lastError = ""
         api.loadDetails(path, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
+    }
+
+    function pickEntry(path) {
+        if (editing || creatingEntry) {
+            passwords.leaveEditor(() => selectEntry(path))
+        } else {
+            selectEntry(path)
+        }
     }
 
     function retryDetails() {
@@ -836,8 +906,7 @@ Window {
         const paths = main.filtered().map(entry => entry.path)
         main.selectedPaths = paths
         if (paths.length > 0 && main.selectedPath === "") {
-            main.selectedPath = paths[0]
-            main.detailsEntry = entries.find(entry => entry.path === paths[0]) || ({})
+            selectEntry(paths[0])
         }
     }
 
@@ -858,7 +927,7 @@ Window {
         } else {
             main.selectedPaths = []
         }
-        main.selectEntry(path)
+        main.pickEntry(path)
         passwords.scrollToEntry(index)
     }
 
@@ -897,7 +966,11 @@ Window {
     }
 
     function startNew(group) {
-        if (!api) {
+        if (!opened) {
+            return
+        }
+        if (editing || creatingEntry) {
+            passwords.leaveEditor(() => startNew(group))
             return
         }
         creatingEntry = true
@@ -908,10 +981,13 @@ Window {
     }
 
     function startEdit() {
-        if (!selectedPath) {
+        if (!selectedPath || !opened || editing) {
             return
         }
-        creatingEntry = false
+        if (creatingEntry) {
+            passwords.leaveEditor(startEdit)
+            return
+        }
         editing = true
         pendingEditorPath = selectedPath
         reportEditorState()
@@ -952,20 +1028,23 @@ Window {
         totpOfferDialog.open()
     }
 
+    function iconOf(entry) {
+        return ((_, icons) => icons[entry.site || ""] || entry.icon || "")(iconRevision, siteIcons)
+    }
+
     function setWebsiteIcon(site, icon, quality) {
-        const items = entries.slice()
         let changed = false
-        for (let index = 0; index < items.length; ++index) {
-            const entry = items[index]
-            const matches = entry.site === site
-                || (("\n" + (entry.sites || entry.site || "") + "\n").indexOf("\n" + site + "\n") >= 0 && quality > (entry.iconQuality || 0))
-            if (matches) {
-                items[index] = Object.assign({}, entry, { "site": site, "icon": icon, "iconQuality": quality })
+        for (const entry of entries) {
+            if (entry.site === site || (entry.sites === site && quality > (entry.iconQuality || 0))) {
+                entry.site = site
+                entry.icon = icon
+                entry.iconQuality = quality
                 changed = true
             }
         }
         if (changed) {
-            entries = items
+            siteIcons[site] = icon
+            iconRevision++
         }
         if (detailsEntry && detailsEntry.site === site) {
             detailsEntry = Object.assign({}, detailsEntry, { "icon": icon })
@@ -1034,6 +1113,7 @@ Window {
         historyError = ""
         duplicateOpen = false
         pendingShowPath = itemById(path).path ? "" : path
+        savedPath = path
         main.editorResetRequested()
         reportEditorState()
     }
@@ -1114,6 +1194,11 @@ Window {
             if (data) {
                 main.setDetailsError(data.path || "", data.error || "")
             }
+        } else if (screen === "editorConflict") {
+            if (data.editor === "main" && editing && pendingEditorPath === data.path) {
+                pendingEditorReload = true
+                api.editEntry(data.path)
+            }
         } else if (screen === "editorError") {
             if (data && ((creatingEntry && (data.path || "") === "") || pendingEditorPath === (data.path || ""))) {
                 editing = false
@@ -1186,8 +1271,8 @@ Window {
     }
 
     function moveGroupChip(from, to) {
-        const chips = Groups.buildGroups(main.entries, main.groupPaths, main.ungrouped).chips
-        const names = Groups.buildGroups(main.entries, main.groupPaths, main.ungrouped).groups
+        const chips = grouped.chips
+        const names = grouped.groups
         if (from < 0 || from >= chips.length || to < 0 || to >= chips.length) {
             return
         }
@@ -1337,8 +1422,7 @@ Window {
     }
 
     function setImportRowDetails(details) {
-        importRowDetails = details || ({})
-        importExportPage.view.setRowDetails(importRowDetails)
+        importExportPage.view.setRowDetails(details)
     }
 
     function setPasswordChecked(ok, message) {
@@ -1471,6 +1555,7 @@ Window {
         }
     }
 
+    function keyboardUsed(used) { ThemeJs.state().keyboard = used }
     function userActivity() { if (api && api.touch) api.touch() }
     property bool temporaryListen: false
     property bool networkTold: false
@@ -1558,7 +1643,7 @@ Window {
     }
 
     function timeAgo(millis, now) {
-        const at = now !== undefined && now !== null ? Number(now) : (main.status.now ? Number(main.status.now) : Date.now())
+        const at = now !== undefined && now !== null ? Number(now) : main.now
         return Groups.ago(Math.max(0, Math.floor((at - millis) / 1000)))
     }
 
@@ -1721,6 +1806,7 @@ Window {
     property string pendingEditorTotpNew: ""
     property string pendingEditorTotpSite: ""
     readonly property bool shortcutsEnabled: visible && !recordingShortcut
+    readonly property bool vaultShortcutsEnabled: shortcutsEnabled && opened
     readonly property var shortcuts: ({
         "search": searchShortcut.nativeText,
         "new": newShortcut.nativeText,
@@ -1730,21 +1816,21 @@ Window {
         "sections": [sectionShortcut1, sectionShortcut2, sectionShortcut3, sectionShortcut4, sectionShortcut5, sectionShortcut6, sectionShortcut7].map(shortcut => shortcut.nativeText)
     })
 
-    Shortcut { id: searchShortcut; sequence: "Ctrl+F"; enabled: main.shortcutsEnabled; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
-    Shortcut { id: newShortcut; sequence: "Ctrl+N"; enabled: main.shortcutsEnabled; onActivated: main.startNew("") }
-    Shortcut { id: editShortcut; sequence: "Ctrl+E"; enabled: main.shortcutsEnabled; onActivated: main.startEdit() }
-    Shortcut { sequence: "Delete"; enabled: main.shortcutsEnabled && main.section === "passwords" && !main.editing; onActivated: main.deleteSelected() }
-    Shortcut { sequence: "Ctrl+,"; enabled: main.shortcutsEnabled; onActivated: main.selectSection("settings") }
-    Shortcut { id: syncShortcut; sequence: "F5"; enabled: main.shortcutsEnabled; onActivated: main.api.syncNow() }
-    Shortcut { id: lockShortcut; sequence: "Ctrl+L"; enabled: main.shortcutsEnabled; onActivated: main.api.lock() }
+    Shortcut { id: searchShortcut; sequence: "Ctrl+F"; enabled: main.vaultShortcutsEnabled; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
+    Shortcut { id: newShortcut; sequence: "Ctrl+N"; enabled: main.vaultShortcutsEnabled; onActivated: main.startNew("") }
+    Shortcut { id: editShortcut; sequence: "Ctrl+E"; enabled: main.vaultShortcutsEnabled; onActivated: main.startEdit() }
+    Shortcut { sequence: "Delete"; enabled: main.vaultShortcutsEnabled && main.section === "passwords" && !main.editing && !main.creatingEntry; onActivated: main.deleteSelected() }
+    Shortcut { sequence: "Ctrl+,"; enabled: main.vaultShortcutsEnabled; onActivated: main.selectSection("settings") }
+    Shortcut { id: syncShortcut; sequence: "F5"; enabled: main.vaultShortcutsEnabled; onActivated: main.api.syncNow() }
+    Shortcut { id: lockShortcut; sequence: "Ctrl+L"; enabled: main.vaultShortcutsEnabled; onActivated: main.api.lock() }
     Shortcut { sequence: "Ctrl+W"; enabled: main.shortcutsEnabled; onActivated: main.close() }
-    Shortcut { id: sectionShortcut1; sequence: "Ctrl+1"; enabled: main.shortcutsEnabled && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
-    Shortcut { id: sectionShortcut2; sequence: "Ctrl+2"; enabled: main.shortcutsEnabled && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
-    Shortcut { id: sectionShortcut3; sequence: "Ctrl+3"; enabled: main.shortcutsEnabled && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
-    Shortcut { id: sectionShortcut4; sequence: "Ctrl+4"; enabled: main.shortcutsEnabled && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
-    Shortcut { id: sectionShortcut5; sequence: "Ctrl+5"; enabled: main.shortcutsEnabled && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
-    Shortcut { id: sectionShortcut6; sequence: "Ctrl+6"; enabled: main.shortcutsEnabled && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
-    Shortcut { id: sectionShortcut7; sequence: "Ctrl+7"; enabled: main.shortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
+    Shortcut { id: sectionShortcut1; sequence: "Ctrl+1"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
+    Shortcut { id: sectionShortcut2; sequence: "Ctrl+2"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
+    Shortcut { id: sectionShortcut3; sequence: "Ctrl+3"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
+    Shortcut { id: sectionShortcut4; sequence: "Ctrl+4"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
+    Shortcut { id: sectionShortcut5; sequence: "Ctrl+5"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
+    Shortcut { id: sectionShortcut6; sequence: "Ctrl+6"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
+    Shortcut { id: sectionShortcut7; sequence: "Ctrl+7"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
     Shortcut { sequence: "Escape"; enabled: main.visible && main.recordingShortcut; onActivated: main.recordingShortcut = false }
 
     property Item focusLeft: null
@@ -1756,7 +1842,24 @@ Window {
         Accessible.name: main.title
         Keys.onTabPressed: main.focusFromHome(true, Qt.TabFocusReason)
         Keys.onBacktabPressed: main.focusFromHome(false, Qt.BacktabFocusReason)
+        Keys.onEscapePressed: main.stepBack()
         Keys.onPressed: event => passwords.typeToSearch(event)
+    }
+
+    function holdKeyboard() {
+        if (opened && (activeFocusItem === null || activeFocusItem === contentItem || !activeFocusItem.visible)) {
+            focusHome.forceActiveFocus()
+        }
+    }
+
+    function stepBack() {
+        if (section === "importExport") {
+            importExportPage.view.back()
+        } else if (toolSections.indexOf(section) >= 0) {
+            backToSettings()
+        } else if (section === "settings") {
+            settingsPage.stepBack()
+        }
     }
 
     function focusFromHome(forward, reason) {
@@ -1808,6 +1911,20 @@ Window {
                         setupStepTimer.restart()
                         Qt.callLater(main.fit)
                     }
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                }
+
+                EmptyState {
+                    objectName: "serviceDown"
+                    visible: main.status.unreachable === true
+                    iconName: "alert"
+                    iconColor: theme.warning
+                    title: qsTr("Tessera cannot open your vault yet")
+                    text: main.status.vaultTrouble || qsTr("Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.")
+                    actionText: qsTr("Try again")
+                    actionObjectName: "serviceDownRetry"
+                    onActionTriggered: main.api.requestStatus()
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                 }
@@ -1895,7 +2012,7 @@ Window {
                     text: main.messageText
                     error: main.messageError
                     textObjectName: "messageText"
-                    actionText: main.api && main.api.undoAvailable ? qsTr("Undo") : ""
+                    actionText: main.undoMessage.length > 0 && main.undoMessage === main.messageText ? qsTr("Undo") : ""
                     actionObjectName: "undoButton"
                     onActionTriggered: {
                         main.taskPending = main.taskUndo
@@ -1931,21 +2048,36 @@ Window {
         }
     }
 
+    function generatorLength(style, wanted) {
+        const info = generatorLengths[style]
+        return !info ? 0 : wanted >= info.from && wanted <= info.to ? wanted : info.initial
+    }
+
     function generatorLengthOptions() {
-        const info = generatorLengths[settings.generatorStyle] || { "from": 8, "to": 32, "initial": 20 }
-        const options = []
-        const from = info.from
-        const to = Math.min(info.to, from + 12)
-        for (let value = from; value <= to; ++value) {
-            options.push(value)
-            if (options.length >= 5) {
-                break
-            }
+        const info = generatorLengths[settings.generatorStyle]
+        if (!info) {
+            return []
         }
-        if (options.indexOf(info.initial) < 0) {
-            options.push(info.initial)
+        const every = Array.from({ length: info.to - info.from + 1 }, (_, index) => info.from + index)
+        if (every.length <= 9) {
+            return every
         }
-        return options
+        const kept = [12, 16, 20, 24, 32, info.initial, generatorLength(settings.generatorStyle, settings.generatorLength)]
+        return every.filter(value => kept.indexOf(value) >= 0)
+    }
+
+    property bool generating: false
+    function requestPassword() {
+        generating = true
+        api.generatePassword(settings.generatorStyle, generatorLength(settings.generatorStyle, settings.generatorLength))
+    }
+    function takeGenerated(password) {
+        if (!generating) {
+            return false
+        }
+        generating = false
+        passwords.setPassword(password)
+        return true
     }
 
     function settingsShortcutKeys(event) {
@@ -1978,7 +2110,7 @@ Window {
         if (offline.length === 0 || !status.lastSync) {
             return ""
         }
-        const ago = Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000)))
+        const ago = Groups.ago(Math.max(0, Math.floor((main.now - status.lastSync) / 1000)))
         return offline.length === 1 ? qsTr("%1 is offline · synced %2").arg(offline[0]).arg(ago) : qsTr("Some devices are offline · synced %1").arg(ago)
     }
 
@@ -2007,8 +2139,11 @@ Window {
         if (status.newerFormat === true) {
             return qsTr("Synced · Update ›")
         }
+        if (status.devices <= 1) {
+            return ""
+        }
         if (status.lastSync) {
-            return qsTr("Synced · %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))
+            return qsTr("Synced · %1").arg(Groups.ago(Math.max(0, Math.floor((main.now - status.lastSync) / 1000))))
         }
         return qsTr("Not synced yet")
     }
@@ -2027,7 +2162,7 @@ Window {
             return offlineLine()
         }
         if (status.lastSync) {
-            return qsTr("Last synced %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))
+            return qsTr("Last synced %1").arg(Groups.ago(Math.max(0, Math.floor((main.now - status.lastSync) / 1000))))
         }
         return qsTr("Not synced yet")
     }

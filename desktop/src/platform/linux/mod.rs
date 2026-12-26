@@ -13,15 +13,16 @@ use std::collections::HashMap;
 use std::fs;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, mpsc};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ashpd::desktop::ResponseError;
 use ashpd::desktop::screenshot::Screenshot;
 use ashpd::desktop::settings::{ColorScheme, ReducedMotion, Settings};
 use futures_lite::{StreamExt, future};
+use rustix::time::{ClockId, clock_gettime};
 use zbus::fdo::{DBusProxy, RequestNameFlags};
 use zbus::message::{Header, Type as MessageType};
 use zbus::names::WellKnownName;
@@ -30,6 +31,8 @@ use zbus::{Connection, MatchRule, MessageStream};
 
 use super::{Event, SINK, Sink};
 
+const SCRIPT_BEAT: Duration = Duration::from_secs(1);
+const SCRIPT_SILENCE: Duration = Duration::from_secs(4);
 pub use typing::Typer;
 
 pub const DEFAULT_SHORTCUT: &str = "Super+Shift+P";
@@ -42,15 +45,13 @@ const KWIN_RAISE: &str = include_str!("../../../data/kwin-raise.js");
 const KWIN_RAISE_NAME: &str = "tessera-desktop-raise";
 const KWIN_RAISE_QUICK: &str = include_str!("../../../data/kwin-raise-quick.js");
 const KWIN_RAISE_QUICK_NAME: &str = "tessera-desktop-raise-quick";
-const KWIN_HOLD: &str = include_str!("../../../data/kwin-hold.js");
-const KWIN_HOLD_NAME: &str = "tessera-desktop-hold";
-const HOLD_AFTER_CLOSE: Duration = Duration::from_millis(600);
-const HOLD_WHILE_TYPING: Duration = Duration::from_secs(60);
 const SNAPSHOT_WAIT: Duration = Duration::from_millis(250);
 const KWIN_RELOAD_TRIES: u32 = 10;
 const KWIN_RELOAD_PAUSE: Duration = Duration::from_millis(500);
 const GTK_SETTINGS: &str = "org.gnome.desktop.interface";
 const GTK_THEME: &str = "gtk-theme";
+const GNOME_WINDOWS: &str = "org.gnome.desktop.wm.preferences";
+const GNOME_FOCUS_MODE: &str = "focus-mode";
 const SCHEME_WAIT: Duration = Duration::from_millis(500);
 const TRIED_INSTALL: &str = "tried-install";
 const SHORTCUT_RELEASE: Duration = Duration::from_millis(500);
@@ -344,6 +345,11 @@ pub fn notify_open(summary: &str, body: &str, action: &str) {
     }
 }
 
+pub fn uptime() -> Duration {
+    let now = clock_gettime(ClockId::Boottime);
+    Duration::new(now.tv_sec.unsigned_abs(), u32::try_from(now.tv_nsec).unwrap_or_default())
+}
+
 pub fn on_vpn() -> bool {
     let Ok(interfaces) = fs::read_dir("/sys/class/net") else {
         return false;
@@ -391,6 +397,9 @@ impl Desktop {
         watch_locks(sink.clone());
         watch_motion(sink.clone());
         watch_scheme(sink.clone());
+        if !kwin && on_gnome() {
+            watch_focus_mode(sink.clone());
+        }
         let _ = SINK.set(sink.clone());
         typing::repair_layout();
         x11::repair_keymap();
@@ -407,7 +416,11 @@ impl Desktop {
         }
         let unloaded = future::block_on(async {
             let scripting = zbus::Proxy::new(&self.connection, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting").await?;
-            scripting.call_method("unloadScript", &(KWIN_SCRIPT_NAME,)).await
+            scripting.call_method("unloadScript", &(KWIN_SCRIPT_NAME,)).await?;
+            if POINTER_CALMED.swap(false, Ordering::SeqCst) {
+                reload_kwin_options(&self.connection).await?;
+            }
+            zbus::Result::Ok(())
         });
         if let Err(error) = unloaded {
             eprintln!("Cannot unload the KWin script: {error}");
@@ -425,6 +438,30 @@ impl Desktop {
 
     pub fn events(&self) -> Arc<dyn Fn(Event) + Send + Sync> {
         self.sink.clone()
+    }
+}
+
+struct Typing {
+    window: String,
+    left: bool,
+}
+
+static TYPING: Mutex<Typing> = Mutex::new(Typing { window: String::new(), left: false });
+static POINTER_CALMED: AtomicBool = AtomicBool::new(false);
+static SCRIPT_HEARD: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn script_heard() {
+    *SCRIPT_HEARD.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+}
+
+fn free_an_abandoned_pointer() {
+    while POINTER_CALMED.load(Ordering::SeqCst) {
+        thread::sleep(SCRIPT_BEAT);
+        let heard = SCRIPT_HEARD.lock().unwrap_or_else(PoisonError::into_inner).is_some_and(|heard| heard.elapsed() < SCRIPT_SILENCE);
+        if !heard && POINTER_CALMED.swap(false, Ordering::SeqCst) {
+            eprintln!("The KWin script is gone, KWin reads its focus settings again");
+            let _ = future::block_on(async { reload_kwin_options(&Connection::session().await?).await });
+        }
     }
 }
 
@@ -467,18 +504,38 @@ impl Service {
     }
 
     #[zbus(name = "targetChanged")]
-    fn target_changed(&self, #[zbus(header)] header: Header<'_>, window: String, caption: String, class: String, desktop: String, external: bool) {
+    fn target_changed(&self, #[zbus(header)] header: Header<'_>, window: String, caption: String, class: String, desktop: String, kind: String) {
         let reporter = self.reporter.lock().unwrap_or_else(PoisonError::into_inner).clone();
         if reporter.is_empty() || header.sender().map(|sender| sender.as_str()) != Some(reporter.as_str()) {
             eprintln!("Ignored a window report that did not come from KWin");
             return;
         }
-        (self.sink)(Event::Target { window, caption, class, desktop, external });
+        (self.sink)(Event::Target { window, caption, class, desktop, kind });
     }
 
-    #[zbus(name = "focusFollowsMouse")]
-    fn focus_follows_mouse(&self, follows: bool) {
-        (self.sink)(Event::FocusFollowsMouse(follows));
+    #[zbus(name = "focusPolicy")]
+    fn focus_policy(&self, policy: String) {
+        (self.sink)(Event::FocusPolicy { policy, reports_focus: true });
+    }
+
+    #[zbus(name = "pointerCalmed")]
+    fn pointer_calmed(&self, calmed: bool) {
+        script_heard();
+        if !POINTER_CALMED.swap(calmed, Ordering::SeqCst) && calmed {
+            thread::spawn(free_an_abandoned_pointer);
+        }
+    }
+
+    #[zbus(name = "typingInto")]
+    fn typing_into(&self) -> String {
+        script_heard();
+        typing().window.clone()
+    }
+
+    #[zbus(name = "typingLeft")]
+    fn typing_left(&self, kind: String) {
+        eprintln!("Auto-Type loses its window, the focus goes to: {kind}");
+        typing().left = true;
     }
 
     #[zbus(name = "quickDeactivated")]
@@ -592,6 +649,36 @@ fn watch_scheme(sink: Sink) {
     });
 }
 
+fn watch_focus_mode(sink: Sink) {
+    thread::spawn(move || {
+        let watched = future::block_on(async {
+            let settings = Settings::new().await?;
+            let mut changes = settings.receive_setting_changed_with_args::<String>(GNOME_WINDOWS, GNOME_FOCUS_MODE).await?;
+            loop {
+                if let Ok(mode) = settings.read::<String>(GNOME_WINDOWS, GNOME_FOCUS_MODE).await {
+                    let policy = focus_policy(&mode).to_owned();
+                    sink(Event::FocusPolicy { reports_focus: policy != "0", policy });
+                }
+                if changes.next().await.is_none() {
+                    break;
+                }
+            }
+            ashpd::Result::Ok(())
+        });
+        if let Err(error) = watched {
+            eprintln!("The desktop's focus setting cannot be watched: {error}");
+        }
+    });
+}
+
+fn focus_policy(gnome: &str) -> &'static str {
+    match gnome {
+        "sloppy" => "1",
+        "mouse" => "2",
+        _ => "0",
+    }
+}
+
 fn with_snapshots(sink: Sink) -> Sink {
     Arc::new(move |event: Event| {
         if !matches!(event, Event::Show | Event::Quick | Event::Close) {
@@ -630,7 +717,7 @@ fn with_snapshots(sink: Sink) -> Sink {
 
 fn target(found: Option<(String, String, String, String)>) -> Event {
     let (window, caption, class, desktop) = found.unwrap_or_default();
-    Event::Target { window, caption, class, desktop, external: true }
+    Event::Target { window, caption, class, desktop, kind: "window".into() }
 }
 
 fn snapshot() -> Event {
@@ -648,7 +735,7 @@ pub fn still_active(window: &str) -> bool {
     } else if window.starts_with("atspi:") {
         atspi::is_active(window)
     } else {
-        true
+        !typing_left()
     }
 }
 
@@ -666,6 +753,10 @@ async fn owner(connection: &Connection, name: &str) -> zbus::Result<String> {
     reply.body().deserialize()
 }
 
+async fn reload_kwin_options(connection: &Connection) -> zbus::Result<()> {
+    connection.call_method(Some("org.kde.KWin"), "/KWin", Some("org.kde.KWin"), "reconfigure", &()).await.map(drop)
+}
+
 fn follow_kwin(connection: &Connection, reporter: &Mutex<String>) -> bool {
     let script = match write_runtime("kwin-target.js", &kwin_script()) {
         Ok(script) => script,
@@ -677,7 +768,9 @@ fn follow_kwin(connection: &Connection, reporter: &Mutex<String>) -> bool {
     let loaded = future::block_on(async {
         *reporter.lock().unwrap_or_else(PoisonError::into_inner) = owner(connection, "org.kde.KWin").await?;
         let scripting = zbus::Proxy::new(connection, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting").await?;
-        scripting.call_method("unloadScript", &(KWIN_SCRIPT_NAME,)).await?;
+        if scripting.call_method("unloadScript", &(KWIN_SCRIPT_NAME,)).await?.body().deserialize::<bool>()? {
+            reload_kwin_options(connection).await?;
+        }
         scripting.call_method("loadScript", &(script.to_string_lossy().as_ref(), KWIN_SCRIPT_NAME)).await?;
         scripting.call_method("start", &()).await
     });
@@ -703,7 +796,7 @@ fn watch_kwin(connection: Connection, reporter: Arc<Mutex<String>>, sink: Sink) 
                     continue;
                 };
                 reporter.lock().unwrap_or_else(PoisonError::into_inner).clear();
-                sink(Event::Target { window: String::new(), caption: String::new(), class: String::new(), desktop: String::new(), external: false });
+                sink(Event::Target { window: String::new(), caption: String::new(), class: String::new(), desktop: String::new(), kind: "none".into() });
                 if owner.is_empty() {
                     continue;
                 }
@@ -738,27 +831,30 @@ pub fn raise_quick() {
     run_kwin_once("kwin-raise-quick.js", KWIN_RAISE_QUICK, KWIN_RAISE_QUICK_NAME);
 }
 
-pub fn hold_focus(window: &str, typing: bool) {
-    if let Some(script) = hold_script(window, if typing { HOLD_WHILE_TYPING } else { HOLD_AFTER_CLOSE }) {
-        run_kwin_once("kwin-hold.js", &script, KWIN_HOLD_NAME);
-    }
+fn typing() -> MutexGuard<'static, Typing> {
+    TYPING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub fn hold_focus(window: &str) {
+    *typing() = Typing { window: window.to_owned(), left: false };
 }
 
 pub fn release_focus() {
-    if guard::check("the KWin window script").is_err() {
-        return;
-    }
-    let _ = future::block_on(async {
-        let connection = Connection::session().await?;
-        let scripting = zbus::Proxy::new(&connection, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting").await?;
-        scripting.call_method("unloadScript", &(KWIN_HOLD_NAME,)).await
-    });
+    hold_focus("");
 }
 
-fn hold_script(window: &str, hold: Duration) -> Option<String> {
-    let id = window.strip_prefix('{').and_then(|rest| rest.strip_suffix('}'))?;
-    let valid = id.len() == 36 && id.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'-');
-    valid.then(|| KWIN_HOLD.replace("__TARGET__", window).replace("__HOLD__", &hold.as_millis().to_string()))
+pub fn return_focus(_window: &str) {}
+
+pub fn release_typing() {
+    typing().window.clear();
+}
+
+pub fn typing_window() -> String {
+    typing().window.clone()
+}
+
+pub fn typing_left() -> bool {
+    typing().left
 }
 
 fn run_kwin_once(file: &str, content: &str, name: &str) {
@@ -803,16 +899,6 @@ mod tests {
         let script = kwin_script();
         assert!(!script.contains("__TESSERA_PID__"));
         assert!(script.contains(&format!("var OWN_PID = {}", std::process::id())));
-    }
-
-    #[test]
-    fn focus_is_held_only_for_a_window_named_by_its_kwin_id() {
-        let script = hold_script("{0d2f3c4b-5a69-4788-9a0b-1c2d3e4f5a6b}", HOLD_WHILE_TYPING).unwrap();
-        assert!(script.contains(r#"var TARGET = "{0d2f3c4b-5a69-4788-9a0b-1c2d3e4f5a6b}""#));
-        assert!(script.contains("var HOLD = 60000\n"));
-        for window in ["", "x11:1234", "atspi:1:2", "{0d2f3c4b\"; workspace.activeWindow = null; //}", "{0d2f3c4b-5a69-4788-9a0b-1c2d3e4f5a6}"] {
-            assert_eq!(hold_script(window, HOLD_AFTER_CLOSE), None, "{window}");
-        }
     }
 
     #[test]

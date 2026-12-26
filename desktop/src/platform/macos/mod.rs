@@ -172,7 +172,15 @@ fn popup_over(front: &str, pid: i32, number: i64, windows: &str, known: &str) ->
     parts(front).is_some_and(|(front_pid, top)| front_pid == pid && !listed(known, top)) && listed(windows, number)
 }
 
-pub fn hold_focus(_window: &str, _typing: bool) {}
+pub fn uptime() -> Duration {
+    let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut now) };
+    Duration::new(now.tv_sec as u64, now.tv_nsec as u32)
+}
+
+pub fn hold_focus(_window: &str) {}
+
+pub fn return_focus(_window: &str) {}
 
 pub fn release_focus() {}
 
@@ -187,7 +195,7 @@ fn with_target(sink: Sink) -> Sink {
         if matches!(event, Event::Show | Event::Quick) {
             let [window, caption, class, desktop, windows] = cocoa::front(true).unwrap_or_default();
             *KNOWN_WINDOWS.lock().unwrap_or_else(PoisonError::into_inner) = windows;
-            sink(Event::Target { window, caption, class, desktop, external: true });
+            sink(Event::Target { window, caption, class, desktop, kind: "window".into() });
         }
         sink(event);
     })

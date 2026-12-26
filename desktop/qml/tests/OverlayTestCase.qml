@@ -228,6 +228,10 @@ TestCase {
         settle()
     }
 
+    function answerImportRow(details) {
+        root.setImportRowDetails({ "key": child("importExport").rowKey, "details": details })
+    }
+
     function settle() {
         wait(0)
         verify(waitForPolish(root), "the layout is polished")
@@ -385,7 +389,7 @@ TestCase {
         compare(column.x, 16)
         compare(column.y, 16)
         compare(column.width, root.panelWidth - 32)
-        compare(root.panelHeight - (column.y + column.height), 16)
+        compare(root.panelHeight - (column.y + column.height), root.endsWithRows ? 8 : 16, "rows come as near to the bottom as to the sides, anything else keeps the margin")
     }
 
     function phoneTile(title) {

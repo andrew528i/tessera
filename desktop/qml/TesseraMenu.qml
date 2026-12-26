@@ -10,6 +10,11 @@ Menu {
     topMargin: theme.spaceS
     bottomMargin: theme.spaceS + (surface && surface.dialogArea !== undefined ? surface.height - surface.dialogArea.y - surface.dialogArea.height : 0)
     delegate: TesseraMenuItem {}
+    readonly property Connections lockWatch: Connections {
+        target: menu.surface
+        ignoreUnknownSignals: true
+        function onSecretsForgotten() { menu.close() }
+    }
 
     background: Rectangle {
         implicitWidth: 220

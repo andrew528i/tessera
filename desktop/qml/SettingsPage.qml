@@ -63,6 +63,15 @@ Item {
     property bool hiddenOpen: false
     property bool browsersOpen: false
 
+    function stepBack() {
+        if (hiddenOpen) {
+            if (!hiddenPage.busy) {
+                hiddenPage.closeRequested()
+            }
+        } else if (browsersOpen) {
+            browsersPage.closeRequested()
+        }
+    }
     function focusTool(name) {
         const row = { "health": healthTool, "activity": activityTool, "importExport": importExportTool }[name]
         if (row) {
@@ -129,6 +138,7 @@ Item {
         id: settingsScroll
         objectName: "settingsScroll"
         anchors.fill: parent
+        anchors.rightMargin: -theme.pageMargin
         visible: !settingsRoot.hiddenOpen && !settingsRoot.browsersOpen
         clip: true
         contentWidth: availableWidth
@@ -142,8 +152,8 @@ Item {
         ColumnLayout {
             id: settingsColumn
             objectName: "settingsColumn"
-            width: Math.min(settingsScroll.availableWidth, theme.pageWidth)
-            x: Math.max(0, (settingsScroll.availableWidth - width) / 2)
+            width: Math.min(settingsScroll.availableWidth - theme.pageMargin, theme.pageWidth)
+            x: Math.max(0, (settingsScroll.availableWidth - theme.pageMargin - width) / 2)
             spacing: theme.cardGap
 
             Label {
@@ -182,7 +192,7 @@ Item {
                     anchors.right: parent.right
                     anchors.top: parent.bottom
                     height: 2
-                    visible: parent.activeFocus
+                    visible: parent.activeFocus && theme.keyboard
                     color: theme.highlight
                 }
                 MouseArea {
@@ -380,8 +390,8 @@ Item {
                     value: main.currentLanguageLabel()
                     trailing: "▾"
                     onClicked: {
-                        const below = languagePicker.mapToItem(null, 0, languagePicker.height).y + languageMenu.implicitHeight <= main.height
-                        languageMenu.popup(languagePicker, languagePicker.width - languageMenu.width, below ? languagePicker.height : -languageMenu.implicitHeight)
+                        languageMenu.roomBelow = main.height - languagePicker.mapToItem(null, 0, languagePicker.height).y
+                        languageMenu.open()
                     }
                 }
                 SettingsDivider { visible: settingsRoot.stepsHidden }
@@ -562,15 +572,16 @@ Item {
                     options: main.generatorStyles
                     currentValue: main.settings.generatorStyle
                     prefix: "generatorStyle"
-                    onPicked: value => main.api.setGenerator(value, main.settings.generatorLength)
+                    onPicked: value => main.api.setGenerator(value, main.generatorLength(value, main.settings.generatorLength))
                 }
-                SettingsDivider {}
+                SettingsDivider { visible: main.generatorLengthOptions().length > 0 }
                 SettingsChoiceRow {
+                    visible: main.generatorLengthOptions().length > 0
                     icon: "key"
                     compact: main.width < 980
                     label: qsTr("Length")
                     options: main.generatorLengthOptions()
-                    currentValue: main.settings.generatorLength
+                    currentValue: main.generatorLength(main.settings.generatorStyle, main.settings.generatorLength)
                     prefix: "generatorLength"
                     numeric: true
                     onPicked: value => main.api.setGenerator(main.settings.generatorStyle, value)
@@ -580,6 +591,7 @@ Item {
         }
     }
     HiddenSpacesPage {
+        id: hiddenPage
         objectName: "hiddenSpacesView"
         anchors.fill: parent
         visible: settingsRoot.hiddenOpen
@@ -587,6 +599,7 @@ Item {
         onCloseRequested: settingsRoot.hiddenOpen = false
     }
     BrowsersPage {
+        id: browsersPage
         objectName: "browsersView"
         anchors.fill: parent
         visible: settingsRoot.browsersOpen
@@ -599,6 +612,10 @@ Item {
     TesseraMenu {
         id: languageMenu
         objectName: "languageMenu"
+        property real roomBelow: 0
+        parent: languagePicker
+        x: parent.width - width
+        y: implicitHeight <= roomBelow ? parent.height : -implicitHeight
         Instantiator {
             model: main.languages
             delegate: TesseraMenuItem {

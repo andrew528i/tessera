@@ -573,15 +573,6 @@
 <context>
     <name>BrowsersPage</name>
     <message>
-        <source>How to install it</source>
-        <translation>Jak je zainstalować</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+23" />
-        <source>Paired %1</source>
-        <translation>Sparowano %1</translation>
-    </message>
-    <message>
         <location line="+27" />
         <source>Browser removed: %1</source>
         <translation>Usunięto przeglądarkę: %1</translation>
@@ -607,11 +598,6 @@
         <location line="-55" />
         <source>Remove %1</source>
         <translation>Usuń %1</translation>
-    </message>
-    <message>
-        <location line="+32" />
-        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
-        <translation>Brak sparowanych przeglądarek. Otwórz rozszerzenie Tessera w przeglądarce, aby ją sparować.</translation>
     </message>
     <message>
         <location line="+9" />
@@ -645,43 +631,46 @@
     </message>
     <message>
         <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>%1 asks whether to add the extension. Then open it from the toolbar.</source>
-        <translation>%1 zapyta, czy dodać rozszerzenie. Potem otwórz je z paska.</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>If the extension is there, open it from the browser’s toolbar to connect it.</source>
-        <translation>Jeśli rozszerzenie już jest, otwórz je z paska przeglądarki, aby ją połączyć.</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>The extension is not installed yet.</source>
-        <translation>Rozszerzenie nie jest jeszcze zainstalowane.</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>The extension is not available for this browser yet.</source>
-        <translation>Rozszerzenie nie jest jeszcze dostępne dla tej przeglądarki.</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
         <source>Tessera fills passwords in the browsers that are connected here.</source>
         <translation>Tessera wpisuje hasła w przeglądarkach, które są tu połączone.</translation>
     </message>
     <message>
         <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>Install</source>
-        <translation>Zainstaluj</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>Install in %1</source>
-        <translation>Zainstaluj w %1</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
         <source>The extension is no longer in this browser.</source>
         <translation>Rozszerzenia nie ma już w tej przeglądarce.</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="33" />
+        <source>%1 is installed as a %2, which keeps it apart from other programs, so Tessera cannot connect to it. Install %1 in the ordinary way to use Tessera in it.</source>
+        <translation>%1 jest zainstalowany jako %2, co oddziela go od innych programów, więc Tessera nie może się z&#xa0;nim połączyć. Zainstaluj %1 w&#xa0;zwykły sposób, aby używać w&#xa0;nim Tessera.</translation>
+    </message>
+    <message>
+        <source>Added, waiting for you to allow it.</source>
+        <translation>Dodano, czeka na Twoją zgodę.</translation>
+    </message>
+    <message>
+        <source>%1 asks whether to add the extension. Confirm it there.</source>
+        <translation>%1 pyta, czy dodać rozszerzenie. Potwierdź to tam.</translation>
+    </message>
+    <message>
+        <source>Tessera fills passwords here once the extension is added.</source>
+        <translation>Tessera będzie tu wypełniać hasła, gdy dodasz rozszerzenie.</translation>
+    </message>
+    <message>
+        <source>The extension for this browser is coming.</source>
+        <translation>Rozszerzenie dla tej przeglądarki jest w&#xa0;przygotowaniu.</translation>
+    </message>
+    <message>
+        <source>Connected since %1</source>
+        <translation>Połączono od %1</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>Dodaj do %1</translation>
+    </message>
+    <message>
+        <source>No browser was found on this computer. Tessera looks again when you come back to this page.</source>
+        <translation>Na tym komputerze nie znaleziono przeglądarki. Tessera poszuka ponownie, gdy wrócisz na tę stronę.</translation>
     </message>
 </context>
 <context>
@@ -1676,11 +1665,6 @@
         <translation>Nazwa pola</translation>
     </message>
     <message>
-        <location line="-839" />
-        <source>Add entry</source>
-        <translation>Nowy wpis</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>Save</source>
         <translation>Zapisz</translation>
@@ -1854,6 +1838,14 @@
         <source>The 2FA code is filled in. Add what is missing, then save.</source>
         <translation>Kod 2FA jest wpisany. Uzupełnij brakujące pola i zapisz.</translation>
     </message>
+    <message>
+        <source>Give every custom field a name.</source>
+        <translation>Nadaj nazwę każdemu polu niestandardowemu.</translation>
+    </message>
+    <message>
+        <source>Two custom fields have the same name.</source>
+        <translation>Dwa pola niestandardowe mają tę samą nazwę.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1923,6 +1915,10 @@
         <location line="+2" />
         <source>Move to trash</source>
         <translation>Przenieś do kosza</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>Wybrano %1</translation>
     </message>
 </context>
 <context>
@@ -2337,6 +2333,10 @@
         <source>These are easy to guess. Replace them with generated ones.</source>
         <translation>Łatwo je odgadnąć. Zastąp je wygenerowanymi.</translation>
     </message>
+    <message>
+        <source>No passwords to check yet</source>
+        <translation>Nie ma jeszcze haseł do sprawdzenia</translation>
+    </message>
 </context>
 <context>
     <name>HiddenSpacesPage</name>
@@ -2600,6 +2600,10 @@
         <source>Link</source>
         <translation>Link</translation>
     </message>
+    <message>
+        <source>Until %1</source>
+        <translation>Do %1</translation>
+    </message>
 </context>
 <context>
     <name>ImportExport</name>
@@ -2712,8 +2716,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Firefox → Logins → Export</source>
-        <translation>Firefox → Dane logowania → Eksportuj</translation>
+        <source>Firefox → Passwords → Export</source>
+        <translation>Firefox → Hasła → Eksportuj</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2782,8 +2786,8 @@
     </message>
     <message>
         <location line="+40" />
-        <source>Open Bitwarden → Tools → Export vault</source>
-        <translation>Otwórz Bitwarden → Narzędzia → Eksportuj sejf</translation>
+        <source>Open Bitwarden → Settings → Export vault</source>
+        <translation>Otwórz Bitwarden → Ustawienia → Eksportuj sejf</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2964,11 +2968,6 @@
         <location line="+16" />
         <source>Export…</source>
         <translation>Eksportuj…</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>Zaszyfrowane Twoim hasłem głównym. Wszystko w sejfie zostaje zachowane, łącznie z załącznikami i wcześniejszymi wersjami.</translation>
     </message>
     <message>
         <location line="+18" />
@@ -3645,6 +3644,34 @@
         <source>Country</source>
         <translation>Kraj</translation>
     </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>Zmieniają istniejący wpis, stare wartości trafiają do historii: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>Różnią się od istniejącego wpisu, oba zostaną zachowane: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>Już są w Tessera, nie zostaną zaimportowane ponownie: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>W koszu pliku, nie zostaną zaimportowane: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>Nie można zaimportować: %1</translation>
+    </message>
+    <message>
+        <source>%1: choose the file to import</source>
+        <translation>%1: wybierz plik do zaimportowania</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
+        <translation>Eksport jest zaszyfrowany hasłem głównym i zawiera wszystko, co jest w sejfie, także załączniki i wcześniejsze wersje.</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -4292,6 +4319,18 @@
         <location line="+0" />
         <source>Some devices are offline · synced %1</source>
         <translation>Niektóre urządzenia są offline · zsynchronizowano %1</translation>
+    </message>
+    <message>
+        <source>Tessera cannot open your vault yet</source>
+        <translation>Tessera nie może jeszcze otworzyć Twojego sejfu</translation>
+    </message>
+    <message>
+        <source>Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.</source>
+        <translation>Jego usługa w tle nie działa. Tessera wznowi pracę sama, gdy tylko usługa zacznie działać. Jeśli to się nie zmieni, uruchom komputer ponownie.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Spróbuj ponownie</translation>
     </message>
 </context>
 <context>
@@ -5059,14 +5098,6 @@
         <translation>Połącz</translation>
     </message>
     <message>
-        <source>With the Tessera extension for Firefox or Brave.</source>
-        <translation>Z rozszerzeniem Tessera dla Firefoksa lub Brave.</translation>
-    </message>
-    <message>
-        <source>Install</source>
-        <translation>Zainstaluj</translation>
-    </message>
-    <message>
         <location line="+29" />
         <source>Recover changes</source>
         <translation>Odzyskaj zmiany</translation>
@@ -5147,16 +5178,6 @@
         <location line="+338" />
         <source>New group…</source>
         <translation>Nowa grupa…</translation>
-    </message>
-    <message>
-        <location line="-333" />
-        <source>Move up</source>
-        <translation>Przesuń się w górę</translation>
-    </message>
-    <message>
-        <location line="+9" />
-        <source>Move down</source>
-        <translation>Przesuń w dół</translation>
     </message>
     <message>
         <location line="+12" />
@@ -5273,10 +5294,6 @@
         <translation>Zaimportuj je z innego menedżera haseł lub przeglądarki.</translation>
     </message>
     <message>
-        <source>Install the Tessera extension for Firefox or Brave.</source>
-        <translation>Zainstaluj rozszerzenie Tessera dla Firefoksa lub Brave.</translation>
-    </message>
-    <message>
         <source>Next steps</source>
         <translation>Następne kroki</translation>
     </message>
@@ -5315,6 +5332,34 @@
     <message>
         <source>Import</source>
         <translation>Importuj</translation>
+    </message>
+    <message>
+        <source>Move left</source>
+        <translation>Przesuń w lewo</translation>
+    </message>
+    <message>
+        <source>Move right</source>
+        <translation>Przesuń w prawo</translation>
+    </message>
+    <message>
+        <source>Added, waiting for you to allow it.</source>
+        <translation>Dodano, czeka na Twoją zgodę.</translation>
+    </message>
+    <message>
+        <source>%1 asks whether to add the extension. Confirm it there.</source>
+        <translation>%1 pyta, czy dodać rozszerzenie. Potwierdź to tam.</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>Dodaj do %1</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension.</source>
+        <translation>Dzięki rozszerzeniu Tessera.</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension. %1 asks you once.</source>
+        <translation>Dzięki rozszerzeniu Tessera. %1 zapyta tylko raz.</translation>
     </message>
 </context>
 <context>
@@ -5462,14 +5507,13 @@
         <translation>Anuluj</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>%1 is back to the version from %2.</source>
-        <translation>%1 przywrócono do wersji z %2.</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>The entry</source>
         <translation>Wpis</translation>
+    </message>
+    <message>
+        <source>%1 is back to the version in use until %2.</source>
+        <translation>%1 ma znowu wersję używaną do %2.</translation>
     </message>
 </context>
 <context>
@@ -6398,11 +6442,6 @@
         <location filename="rust.cpp" line="+2" />
         <source>%1 entries</source>
         <translation>Wpisy %1</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
-        <translation>%1 nie jest już aktywnym oknem. Automatyczne wpisywanie zatrzymane; nic nie zostało skopiowane.</translation>
     </message>
     <message>
         <location line="+1" />
@@ -8061,6 +8100,34 @@
         <location filename="rust.cpp" line="+1"/>
         <source>The browser could not be opened</source>
         <translation>Nie udało się otworzyć przeglądarki</translation>
+    </message>
+    <message>
+        <source>This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.</source>
+        <translation>Ten wpis został zmieniony gdzie indziej podczas edycji. Obie zmiany są teraz w formularzu. Sprawdź je i zapisz ponownie.</translation>
+    </message>
+    <message>
+        <source>No other device is ready to sync right now</source>
+        <translation>Żadne inne urządzenie nie jest teraz gotowe do synchronizacji</translation>
+    </message>
+    <message>
+        <source>The settings could not be saved. Check the free space on the disk.</source>
+        <translation>Nie udało się zapisać ustawień. Sprawdź wolne miejsce na dysku.</translation>
+    </message>
+    <message>
+        <source>There is no space left on the disk. Free some space and try again.</source>
+        <translation>Na dysku nie ma już miejsca. Zwolnij miejsce i spróbuj ponownie.</translation>
+    </message>
+    <message>
+        <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
+        <translation>Nie udało się odczytać lub zapisać pliku sejfu na tym komputerze. Spróbuj ponownie. Jeśli problem się powtarza, sprawdź dysk.</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>Nie udało się zmienić uruchamiania przy logowaniu. Sprawdź, czy można zapisywać w folderze ustawień.</translation>
+    </message>
+    <message>
+        <source>The website could not be opened. Check that a browser is installed.</source>
+        <translation>Nie udało się otworzyć strony. Sprawdź, czy jest zainstalowana przeglądarka.</translation>
     </message>
 </context>
 <context>

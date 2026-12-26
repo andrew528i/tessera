@@ -573,15 +573,6 @@
 <context>
     <name>BrowsersPage</name>
     <message>
-        <source>How to install it</source>
-        <translation>インストール方法</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+23" />
-        <source>Paired %1</source>
-        <translation>%1 にペアリング</translation>
-    </message>
-    <message>
         <location line="+27" />
         <source>Browser removed: %1</source>
         <translation>ブラウザを削除しました: %1</translation>
@@ -607,11 +598,6 @@
         <location line="-55" />
         <source>Remove %1</source>
         <translation>%1 を削除</translation>
-    </message>
-    <message>
-        <location line="+32" />
-        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
-        <translation>ペアリング済みのブラウザはありません。ペアリングするには、ブラウザで Tessera 拡張機能を開いてください。</translation>
     </message>
     <message>
         <location line="+9" />
@@ -645,43 +631,46 @@
     </message>
     <message>
         <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>%1 asks whether to add the extension. Then open it from the toolbar.</source>
-        <translation>%1 が拡張機能を追加するか確認します。その後、ツールバーから開いてください。</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>If the extension is there, open it from the browser’s toolbar to connect it.</source>
-        <translation>拡張機能が入っている場合は、ブラウザのツールバーから開いて接続してください。</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>The extension is not installed yet.</source>
-        <translation>拡張機能はまだインストールされていません。</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>The extension is not available for this browser yet.</source>
-        <translation>このブラウザ用の拡張機能はまだありません。</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
         <source>Tessera fills passwords in the browsers that are connected here.</source>
         <translation>Tessera は、ここで接続したブラウザにパスワードを入力します。</translation>
     </message>
     <message>
         <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>Install</source>
-        <translation>インストール</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>Install in %1</source>
-        <translation>%1 にインストール</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+1"/>
         <source>The extension is no longer in this browser.</source>
         <translation>この拡張機能はこのブラウザに入っていません。</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="33" />
+        <source>%1 is installed as a %2, which keeps it apart from other programs, so Tessera cannot connect to it. Install %1 in the ordinary way to use Tessera in it.</source>
+        <translation>%1 は %2 としてインストールされていて他のプログラムから隔離されているため、Tessera は接続できません。Tessera を使うには、%1 を通常の方法でインストールしてください。</translation>
+    </message>
+    <message>
+        <source>Added, waiting for you to allow it.</source>
+        <translation>追加しました。許可を待っています。</translation>
+    </message>
+    <message>
+        <source>%1 asks whether to add the extension. Confirm it there.</source>
+        <translation>%1 が拡張機能を追加するか確認しています。そちらで承認してください。</translation>
+    </message>
+    <message>
+        <source>Tessera fills passwords here once the extension is added.</source>
+        <translation>拡張機能を追加すると、Tessera がここでパスワードを入力します。</translation>
+    </message>
+    <message>
+        <source>The extension for this browser is coming.</source>
+        <translation>このブラウザ用の拡張機能は準備中です。</translation>
+    </message>
+    <message>
+        <source>Connected since %1</source>
+        <translation>%1 から接続中</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>%1 に追加</translation>
+    </message>
+    <message>
+        <source>No browser was found on this computer. Tessera looks again when you come back to this page.</source>
+        <translation>このコンピューターにブラウザが見つかりません。このページに戻ると、Tessera がもう一度探します。</translation>
     </message>
 </context>
 <context>
@@ -1668,11 +1657,6 @@
         <translation>フィールド名</translation>
     </message>
     <message>
-        <location line="-839" />
-        <source>Add entry</source>
-        <translation>新しい項目</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>Save</source>
         <translation>保存</translation>
@@ -1846,6 +1830,14 @@
         <source>The 2FA code is filled in. Add what is missing, then save.</source>
         <translation>2FA コードを入力しました。足りない項目を入力してから保存してください。</translation>
     </message>
+    <message>
+        <source>Give every custom field a name.</source>
+        <translation>すべてのカスタムフィールドに名前を付けてください。</translation>
+    </message>
+    <message>
+        <source>Two custom fields have the same name.</source>
+        <translation>同じ名前のカスタムフィールドが 2 つあります。</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1915,6 +1907,10 @@
         <location line="+2" />
         <source>Move to trash</source>
         <translation>ゴミ箱に移動</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>%1 件選択中</translation>
     </message>
 </context>
 <context>
@@ -2329,6 +2325,10 @@
         <source>These are easy to guess. Replace them with generated ones.</source>
         <translation>推測されやすいパスワードです。生成したパスワードに変えましょう。</translation>
     </message>
+    <message>
+        <source>No passwords to check yet</source>
+        <translation>チェックするパスワードはまだありません</translation>
+    </message>
 </context>
 <context>
     <name>HiddenSpacesPage</name>
@@ -2592,6 +2592,10 @@
         <source>Link</source>
         <translation>リンク</translation>
     </message>
+    <message>
+        <source>Until %1</source>
+        <translation>%1 まで</translation>
+    </message>
 </context>
 <context>
     <name>ImportExport</name>
@@ -2704,8 +2708,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Firefox → Logins → Export</source>
-        <translation>Firefox → ログイン情報 → エクスポート</translation>
+        <source>Firefox → Passwords → Export</source>
+        <translation>Firefox → パスワード → エクスポート</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2774,8 +2778,8 @@
     </message>
     <message>
         <location line="+40" />
-        <source>Open Bitwarden → Tools → Export vault</source>
-        <translation>Bitwarden を開く → ツール → 保管庫をエクスポート</translation>
+        <source>Open Bitwarden → Settings → Export vault</source>
+        <translation>Bitwarden を開く → 設定 → 保管庫をエクスポート</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2956,11 +2960,6 @@
         <location line="+16" />
         <source>Export…</source>
         <translation>エクスポート…</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>マスター パスワードで暗号化されます。添付ファイルや以前のバージョンも含め、保管庫内のすべてが保持されます。</translation>
     </message>
     <message>
         <location line="+18" />
@@ -3637,6 +3636,34 @@
         <source>Country</source>
         <translation>国</translation>
     </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>既存のエントリを変更し、以前の値は履歴に残ります: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>既存のエントリと異なるため、両方を残します: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>すでに Tessera にあるため、再度インポートしません: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>ファイルのごみ箱にあるため、インポートしません: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>インポートできません: %1</translation>
+    </message>
+    <message>
+        <source>%1: choose the file to import</source>
+        <translation>%1: インポートするファイルを選択</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
+        <translation>エクスポートはマスターパスワードで暗号化され、添付ファイルや以前のバージョンを含む保管庫のすべてが含まれます。</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -4284,6 +4311,18 @@
         <location line="+0" />
         <source>Some devices are offline · synced %1</source>
         <translation>一部のデバイスがオフライン · 同期 %1</translation>
+    </message>
+    <message>
+        <source>Tessera cannot open your vault yet</source>
+        <translation>Tessera はまだ保管庫を開けません</translation>
+    </message>
+    <message>
+        <source>Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.</source>
+        <translation>バックグラウンドサービスが動作していません。動作し始めると Tessera は自動的に続行します。このままの場合はコンピューターを再起動してください。</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>再試行</translation>
     </message>
 </context>
 <context>
@@ -5049,14 +5088,6 @@
         <translation>接続</translation>
     </message>
     <message>
-        <source>With the Tessera extension for Firefox or Brave.</source>
-        <translation>Firefox または Brave 用の Tessera 拡張機能を使います。</translation>
-    </message>
-    <message>
-        <source>Install</source>
-        <translation>インストール</translation>
-    </message>
-    <message>
         <location line="+29" />
         <source>Recover changes</source>
         <translation>変更を復元</translation>
@@ -5137,16 +5168,6 @@
         <location line="+338" />
         <source>New group…</source>
         <translation>新しいグループ…</translation>
-    </message>
-    <message>
-        <location line="-333" />
-        <source>Move up</source>
-        <translation>上に移動</translation>
-    </message>
-    <message>
-        <location line="+9" />
-        <source>Move down</source>
-        <translation>下に移動</translation>
     </message>
     <message>
         <location line="+12" />
@@ -5263,10 +5284,6 @@
         <translation>ほかのパスワード管理アプリやブラウザーから取り込みます。</translation>
     </message>
     <message>
-        <source>Install the Tessera extension for Firefox or Brave.</source>
-        <translation>Firefox または Brave 用の Tessera 拡張機能をインストールします。</translation>
-    </message>
-    <message>
         <source>Next steps</source>
         <translation>次のステップ</translation>
     </message>
@@ -5305,6 +5322,34 @@
     <message>
         <source>Import</source>
         <translation>インポート</translation>
+    </message>
+    <message>
+        <source>Move left</source>
+        <translation>左に移動</translation>
+    </message>
+    <message>
+        <source>Move right</source>
+        <translation>右に移動</translation>
+    </message>
+    <message>
+        <source>Added, waiting for you to allow it.</source>
+        <translation>追加しました。許可を待っています。</translation>
+    </message>
+    <message>
+        <source>%1 asks whether to add the extension. Confirm it there.</source>
+        <translation>%1 が拡張機能を追加するか確認しています。そちらで承認してください。</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>%1 に追加</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension.</source>
+        <translation>Tessera の拡張機能を使います。</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension. %1 asks you once.</source>
+        <translation>Tessera の拡張機能を使います。%1 が一度だけ確認します。</translation>
     </message>
 </context>
 <context>
@@ -5452,14 +5497,13 @@
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>%1 is back to the version from %2.</source>
-        <translation>%1 を %2 のバージョンに戻しました。</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>The entry</source>
         <translation>項目</translation>
+    </message>
+    <message>
+        <source>%1 is back to the version in use until %2.</source>
+        <translation>%1 を、%2 まで使われていたバージョンに戻しました。</translation>
     </message>
 </context>
 <context>
@@ -6386,11 +6430,6 @@
         <location filename="rust.cpp" line="+2" />
         <source>%1 entries</source>
         <translation>%1 エントリ</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
-        <translation>%1 はアクティブなウィンドウではなくなりました。自動入力が停止しました。何もコピーされませんでした。</translation>
     </message>
     <message>
         <location line="+1" />
@@ -8049,6 +8088,34 @@
         <location filename="rust.cpp" line="+1"/>
         <source>The browser could not be opened</source>
         <translation>ブラウザを開けませんでした</translation>
+    </message>
+    <message>
+        <source>This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.</source>
+        <translation>編集中に、このエントリは別の場所で変更されました。両方の変更がフォームに入っています。確認してもう一度保存してください。</translation>
+    </message>
+    <message>
+        <source>No other device is ready to sync right now</source>
+        <translation>今、同期できるほかのデバイスはありません</translation>
+    </message>
+    <message>
+        <source>The settings could not be saved. Check the free space on the disk.</source>
+        <translation>設定を保存できませんでした。ディスクの空き容量を確認してください。</translation>
+    </message>
+    <message>
+        <source>There is no space left on the disk. Free some space and try again.</source>
+        <translation>ディスクに空き容量がありません。空き容量を増やしてからもう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
+        <translation>このコンピューター上の保管庫ファイルを読み書きできませんでした。もう一度お試しください。続く場合はディスクを確認してください。</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>ログイン時の起動を変更できませんでした。設定フォルダーに書き込めるか確認してください。</translation>
+    </message>
+    <message>
+        <source>The website could not be opened. Check that a browser is installed.</source>
+        <translation>ウェブサイトを開けませんでした。ブラウザがインストールされているか確認してください。</translation>
     </message>
 </context>
 <context>

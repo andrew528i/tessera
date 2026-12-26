@@ -2,16 +2,20 @@
 
 const token = location.hash.slice(1);
 const UNLOCK_POLL_MILLIS = 1500;
+const WATCH_MILLIS = 3000;
+const FRESH_MILLIS = 1000;
+const SEEN_TRIES = 5;
+const SEEN_POLL_MILLIS = 100;
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
-const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, enter: false, busy: false, seen: !("isVisible" in IntersectionObserverEntry.prototype) };
+const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, enter: false, busy: false, timer: 0, checked: 0, kind: null, last: "", seen: !("isVisible" in IntersectionObserverEntry.prototype) };
 
 function report() {
   const list = node("list");
   const last = list.lastElementChild;
   const rows = last ? last.getBoundingClientRect().bottom + list.scrollTop + parseFloat(getComputedStyle(list).paddingBottom) + 1 : 0;
-  const height = Math.ceil(list.hidden || !last ? document.querySelector(".bar").offsetHeight + node("state").scrollHeight + 10 : rows);
-  extension.runtime.sendMessage({ op: "menu-size", token, height }).catch(() => {});
+  const height = Math.ceil(list.hidden || !last ? document.querySelector(".bar").offsetHeight + node("frame").offsetHeight + node("state").scrollHeight + 10 : rows);
+  extension.runtime.sendMessage({ op: "menu-size", token, height, telling: !node("state").hidden && node("state").dataset.state !== "loading" }).catch(() => {});
 }
 
 function show(state, value) {
@@ -19,13 +23,6 @@ function show(state, value) {
   node("list").hidden = true;
   showState(state, value);
   report();
-}
-
-function cardTile() {
-  const box = element("span", "tile");
-  box.style.background = tileColor("card");
-  box.append(icon("card"));
-  return box;
 }
 
 function keyTile() {
@@ -62,14 +59,24 @@ function move(step) {
 }
 
 async function choose(item) {
-  if (menu.busy || !menu.seen) {
+  if (menu.busy) {
     return;
   }
   menu.busy = true;
+  for (let tries = 0; tries < SEEN_TRIES && !menu.seen; tries += 1) {
+    await new Promise((done) => setTimeout(done, SEEN_POLL_MILLIS));
+  }
+  if (!menu.seen) {
+    menu.busy = false;
+    show("hidden");
+    return;
+  }
   try {
     const reply = await extension.runtime.sendMessage({ op: "menu-choose", token, id: item.id });
     if (reply?.error === "locked") {
       waitForUnlock();
+    } else if (reply?.error === "by_hand") {
+      showByHand(item);
     } else if (reply?.error) {
       show(reply.error);
     } else if (!reply?.ok) {
@@ -82,13 +89,52 @@ async function choose(item) {
   }
 }
 
+async function copyCard(item, field, hint, copied) {
+  const reply = await extension.runtime.sendMessage({ op: "menu-copy", token, id: item.id, field }).catch(() => null);
+  const done = Boolean(reply?.ok) && copyText(reply.ok);
+  if (done) {
+    extension.runtime.sendMessage({ op: "forget", value: reply.ok }).catch(() => {});
+  }
+  hint.textContent = done ? `${text(copied)} ${text("clearsSoon", String(CLEAR_SECONDS))}` : text("copyFailed");
+  hint.hidden = false;
+  report();
+}
+
+function showByHand(item) {
+  show("by_hand");
+  const hint = element("p", "hint");
+  hint.hidden = true;
+  const buttons = CARD_VALUES.map(([field, glyph, label, copied]) => {
+    const button = element("button", "secondary copy", text(label));
+    button.type = "button";
+    button.dataset.field = field;
+    button.prepend(icon(glyph));
+    button.addEventListener("click", (event) => {
+      if (event.isTrusted && menu.seen) {
+        copyCard(item, field, hint, copied);
+      }
+    });
+    return button;
+  });
+  node("state").append(...buttons, hint);
+  report();
+}
+
 function render(items, details) {
   const active = menu.items[menu.active]?.id;
   const shown = filtered(items);
   menu.all = items;
   menu.details = details;
+  if (!shown.length) {
+    closeMenu();
+    return;
+  }
   menu.active = shown.findIndex((item) => item.id === active);
   draw(shown);
+}
+
+function closeMenu() {
+  extension.runtime.sendMessage({ op: "menu-close", token }).catch(() => {});
 }
 
 function filtered(items) {
@@ -106,6 +152,10 @@ function filtered(items) {
 
 function filter(text) {
   menu.query = text;
+  if (!node("state").hidden && node("state").dataset.state !== "loading") {
+    extension.runtime.sendMessage({ op: "menu-close", token }).catch(() => {});
+    return;
+  }
   if (!menu.all) {
     return;
   }
@@ -162,7 +212,39 @@ function waitForUnlock() {
       node("unlock").focus();
     }
   }
-  setTimeout(load, UNLOCK_POLL_MILLIS);
+  again(load, UNLOCK_POLL_MILLIS);
+}
+
+function again(run, millis) {
+  clearTimeout(menu.timer);
+  menu.timer = setTimeout(run, millis);
+}
+
+function steady() {
+  return menu.kind === "generate" || (!node("state").hidden && node("state").dataset.state === "by_hand");
+}
+
+async function current() {
+  const op = steady() ? "menu-state" : "menu-items";
+  return extension.runtime.sendMessage({ op, token }).catch(() => null);
+}
+
+async function watch() {
+  menu.checked = performance.now();
+  const reply = await current();
+  if (!reply) {
+    return;
+  }
+  if (menu.busy) {
+    again(watch, WATCH_MILLIS);
+    return;
+  }
+  const same = steady() ? !reply.error : JSON.stringify(reply) === menu.last;
+  if (same) {
+    again(watch, WATCH_MILLIS);
+  } else {
+    load();
+  }
 }
 
 async function load() {
@@ -176,11 +258,18 @@ async function load() {
     show("changed");
     return;
   }
+  if (!reply.locked) {
+    menu.kind = reply.kind ?? null;
+    menu.last = JSON.stringify(reply);
+    again(watch, WATCH_MILLIS);
+  }
   if (reply.error) {
     show(reply.error);
     return;
   }
   node("site").textContent = reply.site;
+  node("frame").textContent = reply.frame ? text("cardFrame", reply.frame, reply.site) : "";
+  node("frame").hidden = !reply.frame;
   if (reply.locked) {
     waitForUnlock();
     return;
@@ -193,7 +282,7 @@ async function load() {
       show("no_cards");
       return;
     }
-    render(cards, (card) => [card.last ? `•••• ${card.last}` : "", card.expiry ?? ""].filter(Boolean).join(" · "));
+    render(cards, cardDetails);
   } else {
     const first = (login) => login.id === reply.continued;
     const ordered = [...reply.logins].sort((left, right) => first(right) - first(left));
@@ -258,6 +347,12 @@ addEventListener("message", (event) => {
     menu.enter = true;
   } else if (message.key === "Enter" && node("unlock")) {
     node("unlock").run();
+  }
+});
+
+document.addEventListener("mouseenter", () => {
+  if (menu.last && performance.now() - menu.checked > FRESH_MILLIS) {
+    watch();
   }
 });
 

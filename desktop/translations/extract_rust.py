@@ -4,6 +4,7 @@ import glob, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXCLUDE = {
+    'The desktop\'s focus setting cannot be watched: {error}','The KWin script is gone, KWin reads its focus settings again','Auto-Type loses its window, the focus goes to: {kind}','Auto-Type stopped: {reason}','Auto-Type stopped: {reason} (active: {}, focus policy: {})','The quick window closes: {reason}','a QR code is read from the screen','a file is imported in the main window','a value is typed','a value was copied','a website opens','asked to from outside','asked to show it again','follows mouse','its shortcut again','strictly under mouse','the entry opens in the main window','the main window opens','the vault is locked','under mouse',
     'this system installs updates by itself','internet explorer',
     'A browser keeps the entry of the Tessera helper: {error}','A request to the running Tessera failed: {error}','Accessibility','Another Tessera already runs',
     'AppTranslocation','Arc/User Data','Auto-Type','BraveSoftware/Brave-Browser',
@@ -32,9 +33,9 @@ EXCLUDE = {
     'RemoteDesktop','GlobalShortcuts','cargo test for desktop','TESSERA_ISOLATED','XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS',
     'Too many wrong passwords. Try again in ',
     'Wi-Fi ','network ','devices to update before the hidden space can change: ',
-    'Firefox','LibreWolf','Brave','Chromium','Chrome','Extensions','Local Extension Settings',
+    'Firefox','LibreWolf','Brave','Chromium','Chrome','Edge','Vivaldi','connecting browsers','looking for browsers','Browsers cannot find the Tessera helper: {error}','Extensions','Local Extension Settings',
     'Tessera (*.tessera)','{} (*.tessera)','The file chooser portal failed, the Qt dialog opens instead: {error}','{uri} is not a local file',
-    'cannot read','holds nothing','newer Tessera','not a Tessera backup','needs a password','needs the key file','needs the password','no entries','not a readable','the file path','is not a','is not a file',
+    'disk is full','storage: ','cannot read','holds nothing','newer Tessera','not a Tessera backup','needs a password','needs the key file','needs the password','no entries','not a readable','the file path','is not a','is not a file',
     'X11 {what} failed: {error}','Auto-Type stopped: {message}','Remote input is not available: {error}',
     'Remote input failed: {error}','Remote input was not allowed: {response:?}','Remote input did not answer a key within {KEY_TIMEOUT:?}',
     'Get','GetAddress','GetChildren','GetState','GetNameOwner','GetConnectionUnixProcessID','Introspect','Name',
@@ -47,7 +48,7 @@ EXCLUDE = {
     'Switched the keyboard layout back after an interrupted Auto-Type','No keyboard layout of this session can type a character of the value',
     'Cannot switch the keyboard layout back after an interrupted Auto-Type yet','Cannot unload the KWin script: {error}','NameOwnerChanged','No keyboard shows its Caps Lock light, so Auto-Type cannot check Caps Lock','Cannot turn Caps Lock back on after Auto-Type','::capslock','brightness','Caps_Lock','The keyboard layouts of this desktop are unknown, so the value is typed as key symbols',
     'KWin restarted, its window reports are followed again','KWin restarts cannot be watched, so window reports stop after one: {error}',
-    'Cleared the key an interrupted Auto-Type left in the keyboard map','X11 has no free keycode to type with',
+    'Cleared the keys an interrupted Auto-Type left in the keyboard map','X11 has no free keycode to type with',
     'only compiled layouts are tried','No window on the accessibility bus is active','GNOME window tracking cannot read the accessibility tree: {error}','GNOME window tracking got no answer from the accessibility registry within {CALL_TIMEOUT:?}','no answer','The remote input session did not close: {error}','{summary} {body} ({error})','Could not import TOTP',
     'AEIOUaeiou ','AEIOUYaeiouyCcLlNnRrSsZz ','AEIOUaeiouCcGgHhJjSsWwYy ','ANOanoIiUu ','AaEeIiOoUu','AaEeGgIiOoUu','CcEeGgIZz',
     'AEIOUaeiouyY ','AaUu','OoUu','CcDdEeLlNnRrSsTtZz','CcGgKkLlNnRrSsTt','AaEeIiUu',

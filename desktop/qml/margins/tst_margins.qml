@@ -151,7 +151,7 @@ OverlayTestCase {
         })
     }
     function messages(card) {
-        return ["createStrength", "createPassword", "createRepeat", "restoreFileIssue", "restorePassword", "restoreError", "joinLink", "connectionHelp"].filter(name => {
+        return ["createPassword", "createRepeat", "restoreFileIssue", "restorePassword", "restoreError", "joinLink", "connectionHelp"].filter(name => {
             const item = findChild(card, name)
             return item && item.visible && (item.issue === undefined || item.issue.length > 0 || item.error.length > 0)
         }).length

@@ -267,6 +267,32 @@ impl Shared {
         reply
     }
 
+    pub fn reopen_replica(&self) -> Result<()> {
+        *lock(&self.server) = Replica::open(&self.replica)?;
+        Ok(())
+    }
+
+    pub fn found_vault(&self, create: impl FnOnce(&Path) -> Result<Vault>) -> Result<Vault> {
+        lock(&self.server).close()?;
+        let created = create(&self.replica);
+        self.reopen_replica()?;
+        created
+    }
+
+    pub fn forget_replica(&self) {
+        if let Err(error) = lock(&self.server).close() {
+            eprintln!("tesserad: cannot let go of the vault file: {error}");
+        }
+        Vault::discard(&self.replica);
+        if let Err(error) = self.reopen_replica() {
+            eprintln!("tesserad: cannot start the vault file again: {error}");
+        }
+    }
+
+    pub fn seen(&self) -> Result<BTreeMap<String, u64>> {
+        Ok(lock(&self.server).seen()?.into_iter().collect())
+    }
+
     pub fn nearby(&self) -> Option<&Nearby> {
         self.nearby
             .get_or_init(|| {
@@ -690,13 +716,8 @@ impl Shared {
             push.changed(None);
         }
         let mut status = lock(&self.status);
-        if (failures.is_empty() && offline.is_empty() && waiting.is_empty()) || report.peers > 0 {
-            *status = SyncStatus { last: Some(now_millis()), error: (!failures.is_empty()).then(|| failures.join("; ")), offline, waiting };
-        } else {
-            status.error = (!failures.is_empty()).then(|| failures.join("; "));
-            status.offline = offline;
-            status.waiting = waiting;
-        }
+        let last = if report.peers > 0 { Some(now_millis()) } else { status.last };
+        *status = SyncStatus { last, error: (!failures.is_empty()).then(|| failures.join("; ")), offline, waiting };
         Ok(report)
     }
 

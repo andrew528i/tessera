@@ -9,6 +9,7 @@ use crate::platform::browser_apps;
 const FIREFOX_ID: &str = "tessera@panzer.dev";
 const CHROMIUM_ID: &str = "fmjicmdijbdlkanalofapibkigndflbh";
 const SIGNED: &str = "tessera-firefox.xpi";
+const CHROMIUM_STORE: &str = "";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Engine {
@@ -22,6 +23,7 @@ pub struct Place {
     pub engine: Engine,
     pub profiles: Vec<PathBuf>,
     pub program: Option<PathBuf>,
+    pub apart: Option<&'static str>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -37,6 +39,7 @@ pub struct Browser {
     pub name: &'static str,
     pub state: State,
     pub installs: bool,
+    pub apart: Option<&'static str>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -47,12 +50,20 @@ pub struct Found {
 }
 
 pub fn here() -> Found {
-    look(&browser_apps::places(), signed_file().is_some())
+    browser_apps::connect();
+    look(&browser_apps::places(), offer(Engine::Firefox).is_some(), offer(Engine::Chromium).is_some())
+}
+
+fn offer(engine: Engine) -> Option<PathBuf> {
+    match engine {
+        Engine::Firefox => signed_file(),
+        Engine::Chromium => (!CHROMIUM_STORE.is_empty()).then(|| PathBuf::from(CHROMIUM_STORE)),
+    }
 }
 
 pub fn install(browser: &str) -> bool {
-    let program = browser_apps::places().into_iter().find(|place| place.name == browser).and_then(|place| place.program);
-    let (Some(program), Some(file)) = (program, signed_file()) else { return false };
+    let place = browser_apps::places().into_iter().find(|place| place.name == browser);
+    let Some((program, file)) = place.and_then(|place| place.program.zip(offer(place.engine))) else { return false };
     match browser_apps::open(&program, &file) {
         Ok(()) => true,
         Err(error) => {
@@ -62,12 +73,12 @@ pub fn install(browser: &str) -> bool {
     }
 }
 
-fn look(places: &[Place], signed: bool) -> Found {
+fn look(places: &[Place], signed: bool, store: bool) -> Found {
     let found: Vec<Browser> = places
         .iter()
-        .map(|place| Browser { name: place.name, state: state_in(place), installs: signed && place.engine == Engine::Firefox && place.program.is_some() })
+        .map(|place| Browser { name: place.name, state: state_in(place), installs: place.apart.is_none() && place.program.is_some() && if place.engine == Engine::Firefox { signed } else { store }, apart: place.apart })
         .zip(places)
-        .filter(|(browser, place)| place.program.is_some() || browser.state == State::Installed)
+        .filter(|(browser, place)| place.program.is_some() || place.apart.is_some() || browser.state == State::Installed)
         .map(|(browser, _)| browser)
         .collect();
     let browsers: Vec<&'static str> = found.iter().filter(|browser| browser.state == State::Installed).map(|browser| browser.name).collect();
@@ -147,7 +158,7 @@ mod tests {
     use super::*;
 
     fn place(base: &Path, name: &'static str, engine: Engine) -> Place {
-        Place { name, engine, profiles: vec![base.join(name)], program: Some(base.join("program")) }
+        Place { name, engine, profiles: vec![base.join(name)], program: Some(base.join("program")), apart: None }
     }
 
     fn write(base: &Path, file: &str, content: &str) {
@@ -165,10 +176,10 @@ mod tests {
         write(base.path(), "Brave/Default/Preferences", "{}");
         fs::create_dir_all(base.path().join("Brave/Default/Local Extension Settings").join(CHROMIUM_ID)).unwrap();
         assert_eq!(
-            serde_json::to_value(look(&places, true)).unwrap(),
+            serde_json::to_value(look(&places, true, false)).unwrap(),
             serde_json::json!({ "state": "installed", "browsers": ["Firefox", "Brave"], "found": [
-                { "name": "Firefox", "state": "installed", "installs": true },
-                { "name": "Brave", "state": "installed", "installs": false },
+                { "name": "Firefox", "state": "installed", "installs": true, "apart": null },
+                { "name": "Brave", "state": "installed", "installs": false, "apart": null },
             ] })
         );
     }
@@ -177,11 +188,11 @@ mod tests {
     fn a_firefox_extension_is_missing_when_turned_off_or_never_added() {
         let base = tempfile::tempdir().unwrap();
         let places = [place(base.path(), "Firefox", Engine::Firefox)];
-        assert_eq!(look(&places, true).state, State::Missing, "a browser that never ran has no extension");
+        assert_eq!(look(&places, true, false).state, State::Missing, "a browser that never ran has no extension");
         write(base.path(), "Firefox/a/extensions.json", r#"{"addons":[{"id":"tessera@panzer.dev","active":false}]}"#);
-        assert_eq!(look(&places, true).state, State::Missing, "an extension that is turned off cannot connect");
+        assert_eq!(look(&places, true, false).state, State::Missing, "an extension that is turned off cannot connect");
         write(base.path(), "Firefox/a/extensions.json", "damaged");
-        assert_eq!(look(&places, true).state, State::Unknown);
+        assert_eq!(look(&places, true, false).state, State::Unknown);
     }
 
     #[test]
@@ -191,10 +202,10 @@ mod tests {
         let entry = |more: &str| format!(r#"{{"extensions":{{"settings":{{"{CHROMIUM_ID}":{{"path":"/tessera"{more}}}}}}}}}"#);
         write(base.path(), "Brave/Default/Preferences", "{}");
         write(base.path(), "Brave/Default/Secure Preferences", &entry(""));
-        assert_eq!(look(&places, true).browsers, ["Brave"]);
+        assert_eq!(look(&places, true, false).browsers, ["Brave"]);
         for reasons in [r#","disable_reasons":1"#, r#","disable_reasons":[1]"#] {
             write(base.path(), "Brave/Default/Secure Preferences", &entry(reasons));
-            assert_eq!(look(&places, true).state, State::Missing, "{reasons}");
+            assert_eq!(look(&places, true, false).state, State::Missing, "{reasons}");
         }
     }
 
@@ -203,6 +214,6 @@ mod tests {
         let base = tempfile::tempdir().unwrap();
         let gone = Place { program: None, ..place(base.path(), "Firefox", Engine::Firefox) };
         write(base.path(), "Firefox/a/extensions.json", r#"{"addons":[]}"#);
-        assert_eq!(look(&[gone], true), Found { state: State::Unknown, browsers: Vec::new(), found: Vec::new() });
+        assert_eq!(look(&[gone], true, false), Found { state: State::Unknown, browsers: Vec::new(), found: Vec::new() });
     }
 }

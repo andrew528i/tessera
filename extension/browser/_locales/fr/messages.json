@@ -191,7 +191,7 @@
     "message": "Tessera est injoignable"
   },
   "missingBody": {
-    "message": "Le navigateur ne peut pas lancer l'assistant de navigateur de Tessera. Installez-le comme l'indique le guide, puis redémarrez le navigateur."
+    "message": "Ouvrez Tessera une fois sur cet ordinateur, puis revenez ici. Si rien ne change, le guide vous aidera."
   },
   "notRunningTitle": {
     "message": "Le démon Tessera ne fonctionne pas"
@@ -394,7 +394,7 @@
     "message": "Impossible d'ouvrir Tessera. Ouvrez-le depuis vos applications et déverrouillez-le."
   },
   "menuEmptyBody": {
-    "message": "Ajoutez-en un dans l'app Tessera avec l'adresse de ce site."
+    "message": "Connectez-vous comme d’habitude : Tessera proposera ensuite d’enregistrer l’identifiant."
   },
   "noCardsTitle": {
     "message": "Aucune carte enregistrée"
@@ -426,6 +426,26 @@
         "content": "$2"
       }
     }
+  },
+  "eitherAsk": {
+    "message": "Enregistrer un nouvel identifiant pour $SITE$ ou mettre à jour « $ENTRY$ » ?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Enregistrer comme nouveau"
+  },
+  "connectedTitle": {
+    "message": "Ce navigateur est relié"
+  },
+  "connectedBody": {
+    "message": "Cliquez dans un champ de connexion sur n’importe quel site et Tessera propose vos identifiants. Vous pouvez fermer cette page."
   },
   "saveLogin": {
     "message": "Enregistrer"
@@ -532,5 +552,43 @@
   },
   "websiteInvalid": {
     "message": "Le site web doit être une adresse web, comme example.com."
+  },
+  "byHandTitle": {
+    "message": "Ce formulaire ne peut pas être rempli"
+  },
+  "byHandBody": {
+    "message": "Copiez ici chaque valeur et collez-la dans le formulaire."
+  },
+  "copyCardNumber": {
+    "message": "Copier le numéro de carte"
+  },
+  "copyCardExpiry": {
+    "message": "Copier la date d'expiration"
+  },
+  "copyCardCode": {
+    "message": "Copier le code de sécurité"
+  },
+  "copiedCardNumber": {
+    "message": "Numéro de carte copié."
+  },
+  "copiedCardExpiry": {
+    "message": "Date d'expiration copiée."
+  },
+  "copiedCardCode": {
+    "message": "Code de sécurité copié."
+  },
+  "yourCards": {
+    "message": "Vos cartes"
+  },
+  "cardFrame": {
+    "message": "La carte est transmise à $SITE$, le formulaire de paiement dans $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

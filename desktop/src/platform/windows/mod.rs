@@ -14,6 +14,7 @@ mod watch;
 use std::path::PathBuf;
 use std::ptr;
 use std::sync::Arc;
+use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{ERROR_BUFFER_OVERFLOW, ERROR_SUCCESS};
 use windows_sys::Win32::NetworkManagement::IpHelper::{
@@ -22,6 +23,7 @@ use windows_sys::Win32::NetworkManagement::IpHelper::{
 use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows_sys::Win32::Networking::WinSock::AF_UNSPEC;
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+use windows_sys::Win32::System::SystemInformation::GetTickCount64;
 use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 
 use super::{Event, SINK, Sink};
@@ -130,10 +132,14 @@ pub fn notify_open(summary: &str, body: &str, _action: &str) {
     notify(summary, body);
 }
 
-pub fn hold_focus(window: &str, typing: bool) {
-    if !typing {
-        target::give_back_focus(window);
-    }
+pub fn uptime() -> Duration {
+    Duration::from_millis(unsafe { GetTickCount64() })
+}
+
+pub fn hold_focus(_window: &str) {}
+
+pub fn return_focus(window: &str) {
+    target::give_back_focus(window);
 }
 
 pub fn release_focus() {}

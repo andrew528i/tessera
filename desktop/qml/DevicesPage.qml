@@ -8,11 +8,10 @@ Item {
     TesseraPalette { id: theme }
 
     function recentlySeen(device) {
-        if (!device.seen) {
+        if (!device.seen || (main.status.offline || []).indexOf(device.name) >= 0) {
             return false
         }
-        const now = main.status.now ? Number(main.status.now) : Date.now()
-        return now - Number(device.seen) <= 5 * 60 * 1000
+        return main.now - Number(device.seen) <= 5 * 60 * 1000
     }
     function lastContact(device) {
         if (device.this) {
@@ -34,8 +33,7 @@ Item {
         if (!device.last_seen) {
             return qsTr("Not seen for a long time")
         }
-        const now = main.status.now ? Number(main.status.now) : Date.now()
-        const days = Math.max(1, Math.floor((now - Number(device.last_seen)) / (24 * 60 * 60 * 1000)))
+        const days = Math.max(1, Math.floor((main.now - Number(device.last_seen)) / (24 * 60 * 60 * 1000)))
         return qsTr("Not seen for %n days", "", days)
     }
     function deviceWarning(device) {
@@ -94,6 +92,7 @@ Item {
                     font.weight: Font.DemiBold
                 }
                 Rectangle {
+                    id: devicesCard
                     visible: main.devicesLoaded && !main.devicesFailed && main.devices.length > 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -105,14 +104,13 @@ Item {
                     color: theme.base
                     border.width: 1
                     border.color: theme.mid
-                    clip: true
 
                     ListView {
                         id: devicesList
                         objectName: "devicesList"
                         anchors.fill: parent
                         clip: true
-                        ScrollBar.vertical: TesseraScrollBar {}
+                        ScrollBar.vertical: TesseraScrollBar { parent: devicesCard; x: parent.width + theme.spaceXs; height: parent.height }
                         spacing: 0
                         model: main.devices
                         delegate: Rectangle {

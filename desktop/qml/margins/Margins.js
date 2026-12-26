@@ -186,12 +186,13 @@ function dialogs(owner, type) {
 
 function every(owner) {
     const found = []
-    const visited = new Set()
+    const visited = {}
     const step = object => {
-        if (!object || visited.has(object)) {
+        const key = String(object)
+        if (!object || visited[key]) {
             return
         }
-        visited.add(object)
+        visited[key] = true
         if (object.opened !== undefined && object.contentItem !== undefined && object.modal !== undefined) {
             found.push(object)
             if (object.contentItem) {

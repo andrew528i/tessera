@@ -121,6 +121,7 @@
     <string name="item_different_from_now">Diversa da quella attuale: %1$s</string>
     <string name="item_restore_version">Ripristina questa versione</string>
     <string name="history_now">Adesso</string>
+    <string name="history_until">Fino al %1$s</string>
     <string name="history_first">Versione salvata più vecchia</string>
     <string name="history_no_changes">Nessuna modifica visibile</string>
     <string name="history_changed_list">Modificato: %1$s</string>

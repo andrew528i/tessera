@@ -45,6 +45,7 @@ ColumnLayout {
     property bool rowOpen: false
     property string rowTitle: ""
     property var rowDetails: ({})
+    property string rowKey: ""
     property bool rowRevealed: false
     property bool rowAsking: false
     property bool hiddenSpace: false
@@ -102,6 +103,39 @@ ColumnLayout {
 
     TesseraPalette { id: theme }
 
+    component ImportFacts: ColumnLayout {
+        id: facts
+        property string prefix: ""
+        Layout.fillWidth: true
+        spacing: theme.spaceXs
+        Label {
+            objectName: facts.prefix + "Origin"
+            Layout.fillWidth: true
+            text: importExport.originLine()
+            elide: Text.ElideMiddle
+            color: theme.windowText
+            font.pixelSize: theme.fontBody
+            font.weight: Font.DemiBold
+        }
+        Label {
+            objectName: facts.prefix + "Counts"
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: importExport.previewSummaryText()
+            color: theme.windowText
+            font.pixelSize: theme.fontSmall
+        }
+        Label {
+            objectName: facts.prefix + "Fates"
+            visible: text.length > 0
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: importExport.previewFates()
+            color: theme.placeholderText
+            font.pixelSize: theme.fontSmall
+        }
+    }
+
     component IssueBlock: ColumnLayout {
         id: issueRoot
         property string prefix: "import"
@@ -128,7 +162,7 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: issueRoot.lineText
-            color: theme.placeholderText
+            color: issueRoot.titleText.length > 0 ? theme.placeholderText : theme.danger
             font.pixelSize: theme.fontSmall
         }
         OverlayButton {
@@ -211,7 +245,7 @@ ColumnLayout {
         Accessible.role: Accessible.Button
         Accessible.name: text
         background: Rectangle {
-            color: sourceRow.activeFocus ? theme.selection : sourceRow.hovered ? theme.midlight : "transparent"
+            color: sourceRow.activeFocus && theme.keyboard ? theme.selection : sourceRow.hovered ? theme.midlight : "transparent"
         }
         contentItem: Item {
             implicitHeight: 44
@@ -257,7 +291,7 @@ ColumnLayout {
         Accessible.role: Accessible.Button
         Accessible.name: [title, group, outcome].filter(function (part) { return part.length > 0 }).join(", ")
         background: Rectangle {
-            color: resultRow.activeFocus ? theme.selection : resultRow.hovered ? theme.midlight : "transparent"
+            color: resultRow.activeFocus && theme.keyboard ? theme.selection : resultRow.hovered ? theme.midlight : "transparent"
             Rectangle {
                 visible: !resultRow.last
                 anchors.left: parent.left
@@ -545,7 +579,7 @@ ColumnLayout {
         case "import_source_bitwarden_subtitle": return qsTr("Bitwarden → Settings → Export vault")
         case "import_source_chrome_subtitle": return qsTr("Chrome → Password Manager → Export")
         case "import_source_chromium_subtitle": return qsTr("Chromium → Password Manager → Export")
-        case "import_source_firefox_subtitle": return qsTr("Firefox → Logins → Export")
+        case "import_source_firefox_subtitle": return qsTr("Firefox → Passwords → Export")
         case "import_source_librewolf_subtitle": return qsTr("LibreWolf → Passwords → Export")
         case "import_source_brave_subtitle": return qsTr("Brave → Settings → Passwords → Export")
         case "import_source_vivaldi_subtitle": return qsTr("Vivaldi → Settings → Privacy → Passwords → Export")
@@ -610,7 +644,7 @@ ColumnLayout {
 
     function restrictedSteps() {
         return [
-            qsTr("Open Bitwarden → Tools → Export vault"),
+            qsTr("Open Bitwarden → Settings → Export vault"),
             qsTr("Choose File format: JSON and “Password protected”"),
             qsTr("Enter a file password and export")
         ]
@@ -620,13 +654,17 @@ ColumnLayout {
         if (request !== undefined && request >= 0 && request !== previewCurrent && request !== importCurrent) {
             return
         }
-        if (request !== undefined && request >= 0 && request === importCurrent) {
+        const importing = request !== undefined && request >= 0 && request === importCurrent
+        if (importing) {
             importCurrent = 0
         }
         previewCurrent = 0
         previewPending = false
-        if (kind === "busy") {
+        if (kind === "busy" || kind === "storage") {
             showIssue("", message, [])
+            if (importing) {
+                stage = "placement"
+            }
             return
         }
         if (kind === "restricted") {
@@ -917,12 +955,13 @@ ColumnLayout {
         rowPassword = ""
         rowCheckError = ""
         rowOpen = true
-        rowPreviewRequested(filePath, password, keyFilePath, row ? row.key : "")
+        rowKey = row ? row.key : ""
+        rowPreviewRequested(filePath, password, keyFilePath, rowKey)
     }
 
-    function setRowDetails(details) {
-        if (!rowOpen) return
-        rowDetails = details || ({})
+    function setRowDetails(answer) {
+        if (!rowOpen || answer.key !== rowKey) return
+        rowDetails = answer.details || ({})
     }
 
     function setPasswordChecked(ok, message) {
@@ -988,6 +1027,7 @@ ColumnLayout {
 
     function requestImport() {
         if (!busy && filePath && !groupNameMissing()) {
+            clearIssue()
             importCurrent = newRequest()
             importRequested(filePath, password, keyFilePath, placement, groupName.trim(), importCurrent)
         }
@@ -1069,9 +1109,24 @@ ColumnLayout {
         }
     }
 
+    function originLine() {
+        return [sourceTitle(source), fileName].filter(part => part.length > 0).join(" · ")
+    }
+
+    function previewFates() {
+        const fates = [
+            [previewUpdateRows, qsTr("Change an entry you have, its old values go to History: %1")],
+            [previewConflictRows, qsTr("Differ from an entry you have, both are kept: %1")],
+            [previewAlreadyRows, qsTr("Already in Tessera, not imported again: %1")],
+            [previewRecycleRows, qsTr("In the recycle bin of the file, not imported: %1")],
+            [preview.skipped || [], qsTr("Cannot be imported: %1")]
+        ]
+        return fates.filter(fate => fate[0].length > 0).map(fate => fate[1].arg(fate[0].length)).join("\n")
+    }
+
     function previewSummaryText() {
         const counts = previewCounts(preview)
-        if (counts.length > 0) return counts
+        if (counts.length > 0) return counts.charAt(0).toUpperCase() + counts.slice(1)
         return qsTr("The file holds nothing new")
     }
 
@@ -1268,8 +1323,12 @@ ColumnLayout {
         fileChooseRequested(kind, title, name, fileDialogRequest)
     }
 
+    function chooseTitle() {
+        return qsTr("%1: choose the file to import").arg(sourceTitle(source))
+    }
+
     function pickImportFile() {
-        requestFile("open", sourceTitle(source), "", "import")
+        requestFile("open", chooseTitle(), "", "import")
     }
 
     function pickKeyFileDialog() {
@@ -1416,6 +1475,19 @@ ColumnLayout {
     onStageChanged: {
         if (stage === "credentials" && visible) {
             Qt.callLater(() => importPassword.forceActiveFocus())
+        } else if (stage === "exportCredentials" && visible) {
+            Qt.callLater(() => exportPassword.forceActiveFocus())
+        }
+    }
+
+    onIssueLineChanged: {
+        if (issueLine.length === 0) {
+            return
+        }
+        if (stage === "credentials") {
+            importPassword.selectAll()
+        } else if (stage === "exportCredentials") {
+            exportPassword.selectAll()
         }
     }
 
@@ -1517,7 +1589,7 @@ ColumnLayout {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.")
+                text: qsTr("An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
             }
@@ -1656,7 +1728,7 @@ ColumnLayout {
                                     Accessible.name: qsTr("Other browsers")
                                     text: qsTr("Other browsers")
                                     background: Rectangle {
-                                        color: otherBrowsersButton.activeFocus ? theme.selection : otherBrowsersButton.hovered ? theme.midlight : "transparent"
+                                        color: otherBrowsersButton.activeFocus && theme.keyboard ? theme.selection : otherBrowsersButton.hovered ? theme.midlight : "transparent"
                                     }
                                     contentItem: Item {
                                         implicitHeight: 44
@@ -1999,14 +2071,7 @@ ColumnLayout {
             font.pixelSize: theme.fontBody
             font.weight: Font.DemiBold
         }
-        Label {
-            objectName: "importPreviewCounts"
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: theme.windowText
-            font.pixelSize: theme.fontSmall
-            text: importExport.previewSummaryText()
-        }
+        ImportFacts { prefix: "importPreview"; Layout.bottomMargin: theme.spaceS }
         ScrollView {
             id: previewScroll
             objectName: "importPreviewScroll"
@@ -2121,6 +2186,7 @@ ColumnLayout {
             anchors.right: parent.right
             y: importExport.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
             spacing: theme.spaceS
+            ImportFacts { prefix: "importPlace"; Layout.bottomMargin: theme.spaceXl }
             Label {
                 text: qsTr("Where should the entries go?")
                 color: theme.windowText
@@ -2150,12 +2216,10 @@ ColumnLayout {
                 onTextChanged: importExport.groupName = text
                 onAccepted: importExport.requestImport()
             }
-            Label {
+            SteadyLabel {
                 objectName: "importGroupNameHint"
-                visible: importExport.groupNameMissing()
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: qsTr("Enter a group name to import into one group.")
+                live: importExport.stage === "placement" && importExport.placement === "group"
+                wanted: importExport.groupNameMissing() ? qsTr("Enter a group name to import into one group.") : ""
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
             }
@@ -2166,9 +2230,16 @@ ColumnLayout {
                 enabled: !importExport.busy
                 onClicked: importExport.placement = "none"
             }
+            IssueBlock {
+                prefix: "importPlace"
+                visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
+                titleText: importExport.issueTitle
+                lineText: importExport.issueLine
+            }
             OverlayButton {
                 objectName: "importConfirmButton"
                 variant: "primary"
+                Layout.topMargin: theme.spaceXl
                 Layout.alignment: Qt.AlignLeft
                 Layout.fillWidth: false
                 text: qsTr("Import")
@@ -2254,6 +2325,7 @@ ColumnLayout {
                         text: importExport.undoneText()
                     }
                     Rectangle {
+                        id: resultCard
                         visible: !importExport.reportUndone && importExport.importedRows().length > 0
                         Layout.fillWidth: true
                         Layout.preferredHeight: Math.min(resultList.contentHeight, 352) + 2
@@ -2261,7 +2333,6 @@ ColumnLayout {
                         color: theme.base
                         border.width: 1
                         border.color: theme.mid
-                        clip: true
 
                         ListView {
                             id: resultList
@@ -2271,7 +2342,7 @@ ColumnLayout {
                             clip: true
                             spacing: 0
                             model: importExport.importedRows()
-                            ScrollBar.vertical: TesseraScrollBar {}
+                            ScrollBar.vertical: TesseraScrollBar { parent: resultCard; x: parent.width + theme.spaceXs; height: parent.height }
                             delegate: ResultRow {
                                 required property var modelData
                                 required property int index
@@ -2413,6 +2484,7 @@ ColumnLayout {
                 font.pixelSize: theme.fontCaption
             }
             TesseraTextField {
+                id: exportPassword
                 objectName: "exportPassword"
                 label: qsTr("Master password")
                 Layout.fillWidth: true
@@ -2421,12 +2493,10 @@ ColumnLayout {
                 onTextChanged: importExport.password = text
                 onAccepted: importExport.openExportDialog()
             }
-            Label {
+            SteadyLabel {
                 objectName: "exportPasswordHint"
-                visible: importExport.password.length === 0 && importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: qsTr("Enter your master password to export.")
+                live: importExport.stage === "exportCredentials"
+                wanted: importExport.password.length === 0 && importExport.issueTitle.length === 0 && importExport.issueLine.length === 0 ? qsTr("Enter your master password to export.") : ""
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
             }
@@ -2454,7 +2524,7 @@ ColumnLayout {
     FileDialog {
         id: importFileDialog
         objectName: "importFileDialog"
-        title: importExport.sourceTitle(importExport.source)
+        title: importExport.chooseTitle()
         fileMode: FileDialog.OpenFile
         currentFolder: importExport.sourceFolder()
         onAccepted: importExport.pickFile(Files.localPath(selectedFile))
@@ -2589,14 +2659,12 @@ ColumnLayout {
                         onClicked: importExport.submitCheck()
                     }
                 }
-                Label {
+                SteadyLabel {
                     objectName: "importPreviewCheckError"
-                    Layout.fillWidth: true
-                    visible: text.length > 0
-                    text: importExport.rowThrottled && importExport.throttleSeconds > 0 ? importExport.throttleMessage : importExport.rowCheckError
+                    live: importExport.rowAsking
+                    wanted: importExport.rowThrottled && importExport.throttleSeconds > 0 ? importExport.throttleMessage : importExport.rowCheckError
                     color: theme.danger
                     font.pixelSize: theme.fontCaption
-                    wrapMode: Text.WordWrap
                 }
             }
 

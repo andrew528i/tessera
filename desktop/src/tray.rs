@@ -132,6 +132,7 @@ pub struct TrayEntry {
 pub struct TrayModel {
     pub vault: bool,
     pub unlocked: bool,
+    pub alone: bool,
     pub syncing: bool,
     pub last_sync: u64,
     pub sync_error: Option<String>,
@@ -194,6 +195,9 @@ impl TrayModel {
         if let Some(text) = self.offline_text("tray.offline", "tray.offline-many") {
             return text;
         }
+        if self.alone {
+            return TrayText::plain("tray.unlocked");
+        }
         self.synced_ago().map_or_else(|| TrayText::plain("tray.never-synced"), |age| TrayText::with_age("tray.synced", age))
     }
 
@@ -213,7 +217,7 @@ impl TrayModel {
         if let Some(text) = self.offline_text("tray.tooltip-offline", "tray.tooltip-offline-many") {
             return text;
         }
-        self.synced_ago().map_or_else(|| TrayText::plain("tray.tooltip-unlocked"), |age| TrayText::with_age("tray.tooltip-synced", age))
+        self.synced_ago().filter(|_| !self.alone).map_or_else(|| TrayText::plain("tray.tooltip-unlocked"), |age| TrayText::with_age("tray.tooltip-synced", age))
     }
 
     pub fn state(&self) -> TrayState {
@@ -318,6 +322,13 @@ mod tests {
         assert_eq!(days.status().render(&English), "Unlocked · synced 2 d ago");
         let never = TrayModel { last_sync: 0, ..model(true) };
         assert_eq!(never.status().render(&English), "Unlocked · not synced yet");
+    }
+
+    #[test]
+    fn a_vault_on_one_computer_says_nothing_about_sync() {
+        let alone = TrayModel { alone: true, ..model(true) }.state();
+        assert_eq!(labels(&alone)[0].1, "Unlocked");
+        assert_eq!(alone.tooltip.render(&English), "Tessera - unlocked");
     }
 
     #[test]

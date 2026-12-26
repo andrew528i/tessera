@@ -1111,6 +1111,16 @@ fn import_review_rows_choices_changed_file_and_undo_replace_through_the_daemon()
 }
 
 #[test]
+fn a_computer_that_reached_nobody_does_not_claim_a_sync() {
+    let desk = Daemon::start(Some(free_port()));
+    let mut client = desk.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    unlock(&mut client, "correct horse battery").unwrap();
+    assert_eq!(client.call::<SyncReport>(&Request::Sync).unwrap().peers, 0);
+    assert_eq!(client.call::<Status>(&Request::Status).unwrap().last_sync, None);
+}
+
+#[test]
 fn a_laptop_restores_a_backup_as_its_own_vault() {
     let founder = Daemon::start(None);
     let mut desk = founder.client();
@@ -1613,7 +1623,15 @@ fn a_browser_page_saves_a_sign_up_and_only_asks_before_it_changes_a_login() {
     assert!(browser.call::<Vec<PageLogin>>(&Request::PageLogins { token: secret(BROWSER), origin: "http://127.0.0.1:8770".into() }).unwrap().is_empty(), "Undo takes a fresh save back");
     assert_eq!(browser.call::<()>(&Request::PageUnsave { token: secret("someone else"), id: saved.id }).unwrap_err().code, ErrorCode::Unpaired);
 
+    let keep = |client: &mut Client, password: &str| client.call::<()>(&Request::PageKeepGenerated { token: secret(BROWSER), origin: "https://github.com".into(), password: secret(password) });
+    let recent = |client: &mut Client| client.call::<Vec<GeneratedView>>(&Request::Generated).unwrap().into_iter().map(|kept| (kept.password.to_string(), kept.place)).collect::<Vec<_>>();
+    keep(&mut browser, "made-Secret-8").unwrap();
+    assert_eq!(recent(&mut desk), [("made-Secret-8".to_owned(), Some("github.com".to_owned()))], "a password made for a page is found among the recent ones while its question is open");
+    save(&mut browser, "https://github.com", input(Some("alex"), "made-Secret-8", false), Some(saved.id)).unwrap();
+    assert!(recent(&mut desk).is_empty(), "once it is stored the recent list lets it go");
+
     desk.call::<()>(&Request::Lock).unwrap();
+    assert_eq!(keep(&mut browser, "locked-Secret-9").unwrap_err().code, ErrorCode::Locked);
     assert_eq!(save(&mut browser, "https://github.com", input(Some("alex"), "fourth-Secret-5", false), Some(saved.id)).unwrap_err().code, ErrorCode::Locked, "nothing is saved while Tessera is locked");
     assert_eq!(edit(&mut browser, saved.id, vec![change("title", "GitHub", "Locked")]).unwrap_err().code, ErrorCode::Locked, "nothing is edited while Tessera is locked");
 }

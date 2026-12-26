@@ -65,6 +65,15 @@ ColumnLayout {
     property var customFields: []
     property var protectedFields: []
     property bool newCustomHidden: false
+    property int customRevision: 0
+    readonly property string customProblem: ((_, fields, name, value) => {
+        const names = fields.map(field => (field.name || "").trim())
+        if (fields.some((field, index) => names[index].length === 0 && (field.value || "").length > 0) || (name.length === 0 && value.length > 0)) {
+            return qsTr("Give every custom field a name.")
+        }
+        const used = names.concat([name]).filter(known => known.length > 0)
+        return new Set(used).size < used.length ? qsTr("Two custom fields have the same name.") : ""
+    })(customRevision, customFields, newCustomName.text.trim(), newCustomValue.text)
     property string pendingTotpUri: ""
     property string replaceOldAccount: ""
     property string replaceNewAccount: ""
@@ -97,10 +106,11 @@ ColumnLayout {
     property int websitesRevision: 0
     readonly property string websiteProblem: ((_, __) => kind === "login" || kind === "card" || kind === "note" ? fieldProblem("urls", websites.join("\n")) : "")(websitesRevision, websites)
     readonly property bool titled: kind === "wifi" ? network.length > 0 : titleField.text.trim().length > 0
-    readonly property bool canSave: !busy && !validationError && loaded && titled
+    readonly property bool canSave: !busy && !validationError && !customProblem && loaded && titled
     readonly property string saveHint: !loaded || busy ? ""
         : !titled && kind === "wifi" ? qsTr("Add the network name to save this Wi-Fi network.")
         : !titled ? qsTr("Add a title to save this entry.")
+        : customProblem ? customProblem
         : validationError !== titleRequiredMessage ? validationError : ""
     spacing: theme.spaceXxl
 
@@ -144,6 +154,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.margins: theme.spaceL
+            Layout.leftMargin: theme.spaceXl
             spacing: theme.spaceS
 
             Label { text: qsTr("Websites"); color: form.websiteProblem ? form.dangerColor : theme.placeholderText; font.pixelSize: theme.fontCaption }
@@ -165,32 +176,20 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: theme.spaceXs
 
-                    TextField {
+                    PlainField {
                         id: websiteField
                         Accessible.name: qsTr("Websites")
                         objectName: index === 0 ? "entryUrlField" : "entryUrlField" + index
-                        Layout.fillWidth: true
                         text: modelData
                         property int websiteIndex: index
                         Component.onCompleted: form.websiteInputs[index] = websiteField
-                        Component.onDestruction: delete form.websiteInputs[index]
+                        Component.onDestruction: if (form.websiteInputs[index] === websiteField) delete form.websiteInputs[index]
                         placeholderText: qsTr("website")
-                        background: Item {}
-                        color: theme.windowText
-                        placeholderTextColor: theme.faint
-                        selectionColor: theme.highlight
-                        selectedTextColor: theme.highlightedText
-                        font.pixelSize: theme.fontSmall
-                        activeFocusOnTab: true
-                        enabled: !form.busy
-                        selectByMouse: true
                         onTextChanged: {
                             if (text !== modelData) {
                                 form.setWebsite(index, text)
                             }
                         }
-                        Keys.onReturnPressed: event => form.acceptField(event)
-                        Keys.onEnterPressed: event => form.acceptField(event)
                     }
                     OverlayButton {
                         objectName: "entryRemoveWebsite:" + index
@@ -209,6 +208,7 @@ ColumnLayout {
             OverlayButton {
                 objectName: websitesCard.active ? "entryAddWebsite" : ""
                 variant: "quiet"
+                flush: true
                 compact: true
                 iconName: "plus"
                 enabled: !form.busy
@@ -549,8 +549,16 @@ ColumnLayout {
     }
 
     function addWebsite() {
-        websites = websites.concat([""])
-        edited()
+        if (websites.length === 0 || websites[websites.length - 1].trim().length > 0) {
+            websites = websites.concat([""])
+            edited()
+        }
+        Qt.callLater(() => {
+            const input = websiteInputs[websites.length - 1]
+            if (input) {
+                input.forceActiveFocus()
+            }
+        })
     }
 
     function removeWebsite(index) {
@@ -571,9 +579,17 @@ ColumnLayout {
         edited()
     }
 
+    function addTypedField() {
+        addCustomField(newCustomName.text, newCustomValue.text, newCustomHidden)
+        newCustomName.text = ""
+        newCustomValue.text = ""
+        newCustomHidden = false
+    }
+
     function setCustomText(index, key, text) {
         if (index >= 0 && index < customFields.length) {
             customFields[index][key] = text
+            customRevision++
             edited()
         }
     }
@@ -618,7 +634,7 @@ ColumnLayout {
     }
 
     function state() {
-        return JSON.stringify([kind, titleField.text, groupField.editText, values(), dropPasskey, websites, customFields, markdownChoice])
+        return JSON.stringify([kind, titleField.text, groupField.editText, values(), dropPasskey, websites, customFields, newCustomName.text, newCustomValue.text, markdownChoice])
     }
 
     function markClean() {
@@ -803,7 +819,7 @@ ColumnLayout {
         groupField.editText = rootGroupLabel
         groupField.creating = false
         groupField.touched = false
-        for (const field of [titleField, usernameField, passwordField, totpField]) {
+        for (const field of [titleField, usernameField, passwordField, totpField, newCustomName, newCustomValue]) {
             field.clear()
         }
         for (const field of [holderField, numberField, expiryField, cvvField, pinField, publicKeyField, privateKeyField, passphraseField, notesField]) {
@@ -903,6 +919,13 @@ ColumnLayout {
         if (kind === "note") {
             fields.push(markdownOption)
         }
+        for (let index = 0; index < customRepeater.count; ++index) {
+            fields.push(...customRepeater.itemAt(index).inputs)
+        }
+        fields.push(newCustomName, newCustomValue)
+        if (canSave) {
+            fields.push(saveButton)
+        }
         if (creating) {
             for (let index = 0; index < kindRepeater.count; ++index) {
                 fields.push(kindRepeater.itemAt(index))
@@ -938,9 +961,10 @@ ColumnLayout {
         if (groupField.creating) {
             groupField.finishNew(true)
         }
-        if (!loaded || busy || validationError || !titled) {
+        if (!canSave) {
             return
         }
+        addTypedField()
         const currentTotp = totpField.text.trim()
         if (!confirmedReplace && !creating && currentTotp.length > 0 && currentTotp !== replaceConfirmedUri) {
             const oldTotp = originalTotpUri
@@ -1068,10 +1092,11 @@ ColumnLayout {
             font.weight: Font.DemiBold
         }
         OverlayButton {
+            id: saveButton
             objectName: "saveEntryButton"
             variant: "primary"
             iconName: "check"
-            text: form.creating ? qsTr("Add entry") : qsTr("Save")
+            text: qsTr("Save")
             shortcut: form.shortcuts.save || ""
             enabled: form.canSave
             onClicked: form.submit()
@@ -1100,6 +1125,8 @@ ColumnLayout {
             }
         }
     }
+
+    ScrollRoom { id: formRoom; flick: formFlick }
 
     Flickable {
         id: formFlick
@@ -1133,7 +1160,7 @@ ColumnLayout {
 
         ColumnLayout {
             id: cards
-            width: formFlick.width - (formFlick.interactive ? theme.spaceXl : 0)
+            width: formFlick.width - formRoom.space
             spacing: theme.cardGap
 
             Card {
@@ -1253,6 +1280,7 @@ ColumnLayout {
                             contentWidth: width
                             contentHeight: groupChoices.implicitHeight
                             interactive: contentHeight > height
+                            ScrollBar.vertical: TesseraScrollBar { parent: groupField; x: groupScroller.width + theme.spaceXs; height: groupScroller.height; visible: groupScroller.visible && size < 1 }
                             boundsBehavior: Flickable.StopAtBounds
                             clip: true
                             onContentHeightChanged: Qt.callLater(revealSelected)
@@ -1312,7 +1340,7 @@ ColumnLayout {
                             }
                         }
                         Rectangle {
-                            visible: groupField.activeFocus && !groupField.creating
+                            visible: theme.keyboard && groupField.activeFocus && !groupField.creating
                             anchors.fill: groupScroller
                             anchors.margins: -theme.spaceXs
                             radius: theme.radiusM
@@ -1832,51 +1860,40 @@ ColumnLayout {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.margins: theme.spaceL
+                    Layout.leftMargin: theme.spaceXl
                     spacing: theme.spaceS
 
                     Label { text: qsTr("Custom fields"); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
 
                     Repeater {
+                        id: customRepeater
                         model: form.customFields
                         delegate: RowLayout {
                             required property var modelData
                             required property int index
+                            readonly property var inputs: [customName, customValue]
                             Layout.fillWidth: true
                             spacing: theme.spaceXs
 
-                            TextField {
+                            PlainField {
+                                id: customName
                                 objectName: "entryCustomName:" + index
+                                Accessible.name: qsTr("Field name")
+                                Layout.fillWidth: false
                                 Layout.preferredWidth: 120
                                 text: modelData.name
                                 onTextChanged: if (text !== modelData.name) form.setCustomText(index, "name", text)
                                 placeholderText: qsTr("Name")
-                                background: Item {}
-                                color: theme.windowText
-                                placeholderTextColor: theme.faint
-                                selectionColor: theme.highlight
-                                selectedTextColor: theme.highlightedText
-                                font.pixelSize: theme.fontSmall
-                                activeFocusOnTab: true
-                                enabled: !form.busy
-                                selectByMouse: true
                             }
-                            TextField {
+                            PlainField {
+                                id: customValue
                                 objectName: "entryCustomValue:" + index
-                                Layout.fillWidth: true
+                                Accessible.name: modelData.name || qsTr("Value")
                                 text: modelData.value
                                 onTextChanged: if (text !== modelData.value) form.setCustomText(index, "value", text)
                                 echoMode: modelData.hidden ? TextInput.Password : TextInput.Normal
                                 font.family: modelData.hidden ? "monospace" : Qt.application.font.family
                                 placeholderText: qsTr("Value")
-                                background: Item {}
-                                color: theme.windowText
-                                placeholderTextColor: theme.faint
-                                selectionColor: theme.highlight
-                                selectedTextColor: theme.highlightedText
-                                font.pixelSize: theme.fontSmall
-                                activeFocusOnTab: true
-                                enabled: !form.busy
-                                selectByMouse: true
                             }
                             OverlayButton {
                                 objectName: "entryCustomHidden:" + index
@@ -1906,37 +1923,21 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: theme.spaceXs
 
-                        TextField {
+                        PlainField {
                             id: newCustomName
                             objectName: "entryCustomNewName"
+                            Accessible.name: qsTr("Field name")
+                            Layout.fillWidth: false
                             Layout.preferredWidth: 120
                             placeholderText: qsTr("Field name")
-                            background: Item {}
-                            color: theme.windowText
-                            placeholderTextColor: theme.faint
-                            selectionColor: theme.highlight
-                            selectedTextColor: theme.highlightedText
-                            font.pixelSize: theme.fontSmall
-                            activeFocusOnTab: true
-                            enabled: !form.busy
-                            selectByMouse: true
                         }
-                        TextField {
+                        PlainField {
                             id: newCustomValue
                             objectName: "entryCustomNewValue"
-                            Layout.fillWidth: true
+                            Accessible.name: qsTr("Value")
                             echoMode: form.newCustomHidden ? TextInput.Password : TextInput.Normal
                             font.family: form.newCustomHidden ? "monospace" : Qt.application.font.family
                             placeholderText: qsTr("Value")
-                            background: Item {}
-                            color: theme.windowText
-                            placeholderTextColor: theme.faint
-                            selectionColor: theme.highlight
-                            selectedTextColor: theme.highlightedText
-                            font.pixelSize: theme.fontSmall
-                            activeFocusOnTab: true
-                            enabled: !form.busy
-                            selectByMouse: true
                         }
                         OverlayButton {
                             objectName: "entryCustomAddHidden"
@@ -1953,13 +1954,11 @@ ColumnLayout {
                             objectName: "entryCustomAdd"
                             compact: true
                             iconName: "plus"
-                            enabled: !form.busy && newCustomName.text.trim().length > 0
+                            enabled: !form.busy && newCustomName.text.trim().length > 0 && !form.customProblem
                             text: qsTr("Add")
                             onClicked: {
-                                form.addCustomField(newCustomName.text, newCustomValue.text, form.newCustomHidden)
-                                newCustomName.text = ""
-                                newCustomValue.text = ""
-                                form.newCustomHidden = false
+                                form.addTypedField()
+                                newCustomName.forceActiveFocus()
                             }
                         }
                     }
@@ -2005,7 +2004,7 @@ ColumnLayout {
                         anchors.margins: 2
                         radius: theme.radiusM
                         color: optionMouse.pressed ? theme.mid : optionMouse.containsMouse ? theme.midlight : "transparent"
-                        border.width: markdownOption.activeFocus ? 1 : 0
+                        border.width: markdownOption.activeFocus && theme.keyboard ? 1 : 0
                         border.color: theme.highlight
                     }
                     RowLayout {
@@ -2106,7 +2105,7 @@ ColumnLayout {
             text: form.saveHint
             horizontalAlignment: trashButton.visible ? Text.AlignRight : Text.AlignLeft
             wrapMode: Text.WordWrap
-            color: form.validationError && form.validationError !== form.titleRequiredMessage ? form.dangerColor : theme.placeholderText
+            color: form.titled && form.saveHint ? form.dangerColor : theme.placeholderText
             font.pixelSize: theme.fontCaption
         }
     }

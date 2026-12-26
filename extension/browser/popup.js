@@ -8,7 +8,7 @@ const LOCKED = new Set(["locked", "no_vault"]);
 const UNLOCK_POLL_MILLIS = 1500;
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
-const view = { tab: null, origin: null, site: null, suggested: [], results: [], query: "", active: 0, searches: 0, searching: null, busy: false, ready: false, watching: false, waiting: false, timer: 0 };
+const view = { tab: null, origin: null, site: null, suggested: [], results: [], paying: [], cards: null, query: "", active: 0, searches: 0, searching: null, busy: false, ready: false, watching: false, waiting: false, timer: 0 };
 
 function setVault(state) {
   const pill = node("vault");
@@ -78,18 +78,22 @@ function toast(message) {
 
 function listed() {
   if (!view.query) {
-    return view.suggested;
+    return [...view.paying, ...view.suggested];
   }
   const fillable = new Set(view.suggested.map((login) => login.id));
-  return view.results.map((login) => ({ ...login, fills: fillable.has(login.id) }));
+  const query = view.query.toLowerCase();
+  const cards = (view.cards ?? []).filter((card) => [card.title, card.holder, card.last].some((value) => value?.toLowerCase().includes(query)));
+  return [...view.results.map((login) => ({ ...login, fills: fillable.has(login.id) })), ...cards];
 }
 
 function actionButton(name, label, shortcut, run) {
   const button = element("button", "ghost");
   button.type = "button";
-  button.title = `${label} (${shortcut})`;
+  button.title = shortcut ? `${label} (${shortcut})` : label;
   button.setAttribute("aria-label", label);
-  button.setAttribute("aria-keyshortcuts", shortcut.replaceAll("Ctrl", "Control"));
+  if (shortcut) {
+    button.setAttribute("aria-keyshortcuts", shortcut.replaceAll("Ctrl", "Control"));
+  }
   button.append(icon(name));
   button.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -103,6 +107,17 @@ function row(login, index) {
   option.id = `row-${index}`;
   option.setAttribute("role", "option");
   option.setAttribute("aria-selected", String(index === view.active));
+  if (login.card) {
+    const actions = element("span", "actions");
+    actions.append(...CARD_VALUES.map(([field, glyph, label]) => actionButton(glyph, text(label), field === "number" ? COPY_KEYS.password : null, () => copy(login, field))));
+    option.append(cardTile(), cardWords(login), actions);
+    option.addEventListener("mouseenter", () => select(index));
+    option.addEventListener("click", () => {
+      select(index);
+      run(login);
+    });
+    return option;
+  }
   const words = element("span", "text");
   const details = [login.username || text("noUsername")];
   if (!login.fills && login.host) {
@@ -152,7 +167,8 @@ function render() {
   }
   node("state").hidden = true;
   const section = node("section");
-  section.textContent = view.query ? text("results") : text("suggestedFor", view.site);
+  const suggested = [view.paying.length ? text("yourCards") : "", view.suggested.length ? text("suggestedFor", view.site) : ""].filter(Boolean).join(" · ");
+  section.textContent = view.query ? text("results") : suggested;
   section.hidden = false;
   const list = node("list");
   list.replaceChildren(...logins.map(row));
@@ -173,7 +189,9 @@ function select(index) {
 }
 
 function run(login) {
-  if (login.fills) {
+  if (login.card) {
+    copy(login, "number");
+  } else if (login.fills) {
     fill(login);
   } else if (login.host) {
     toast(text("otherSiteToast", login.host));
@@ -189,7 +207,7 @@ async function fill(login) {
   const outcome = await fillTab(view.tab.id, view.origin, login);
   view.busy = false;
   if (outcome === "filled" || outcome === "partly") {
-    await extension.runtime.sendMessage({ op: "filled", tabId: view.tab.id, origin: view.origin, login: { id: login.id, totp: login.totp }, partial: outcome === "partly" }).catch(() => {});
+    await extension.runtime.sendMessage({ op: "filled", tabId: view.tab.id, origin: view.origin, login: { id: login.id, username: login.username, totp: login.totp }, partial: outcome === "partly" }).catch(() => {});
     window.close();
     return;
   }
@@ -198,7 +216,8 @@ async function fill(login) {
 }
 
 async function copy(login, field) {
-  const reply = await ask({ op: "value", id: login.id, field });
+  const reply = await ask({ op: login.card ? "card_value" : "value", id: login.id, field });
+  const copied = login.card ? CARD_VALUES.find(([name]) => name === field)[3] : COPIED[field];
   if (reply.error) {
     if (reply.error === "not_found") {
       toast(text("copyFailed"));
@@ -211,10 +230,18 @@ async function copy(login, field) {
     await navigator.clipboard.writeText(reply.ok);
     ask({ op: "used", id: login.id });
     const cleared = await extension.runtime.sendMessage({ op: "forget", value: reply.ok }).catch(() => null);
-    toast(cleared?.ok ? `${text(COPIED[field])} ${text("clearsSoon", String(CLEAR_SECONDS))}` : text(COPIED[field]));
+    toast(cleared?.ok ? `${text(copied)} ${text("clearsSoon", String(CLEAR_SECONDS))}` : text(copied));
   } catch {
     toast(text("copyFailed"));
   }
+}
+
+async function loadCards() {
+  if (!view.cards) {
+    const copies = (await ask({ op: "card_value", id: "0".repeat(32), field: "number" })).error !== "invalid";
+    view.cards = copies ? ((await ask({ op: "cards" })).ok ?? []).map((card) => ({ ...card, card: true })) : [];
+  }
+  return view.cards;
 }
 
 async function search(query) {
@@ -226,7 +253,7 @@ async function search(query) {
     render();
     return;
   }
-  const reply = await ask({ op: "search", query: view.query });
+  const [reply] = await Promise.all([ask({ op: "search", query: view.query }), loadCards()]);
   if (ticket !== view.searches) {
     return;
   }
@@ -262,6 +289,13 @@ async function keys(event) {
     }
   } else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && (event.code === "KeyC" || (event.code === "KeyU" && event.altKey)) && input.selectionStart === input.selectionEnd) {
     const login = listed()[view.active];
+    if (login?.card) {
+      if (!event.altKey && !node("list").hidden) {
+        event.preventDefault();
+        copy(login, "number");
+      }
+      return;
+    }
     const field = event.code === "KeyU" ? "username" : event.altKey ? "code" : "password";
     const present = { username: login?.username, password: login?.password, code: login?.totp }[field];
     if (login && present && !node("list").hidden) {
@@ -271,7 +305,7 @@ async function keys(event) {
   } else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.code === "KeyE") {
     const login = listed()[view.active];
     event.preventDefault();
-    if (login && !node("list").hidden) {
+    if (login && !login.card && !node("list").hidden) {
       openEditor(login);
     }
   } else if (event.key === "Escape" && input.value) {
@@ -294,18 +328,19 @@ async function pair() {
     start();
     return;
   }
-  const area = showState("unpaired");
-  area.replaceChildren();
-  const badge = element("span", "state-icon");
-  badge.append(icon("lock"));
-  const code = element("p", "code", `${reply.ok.code.slice(0, 3)} ${reply.ok.code.slice(3)}`);
-  code.setAttribute("aria-label", reply.ok.code.split("").join(" "));
-  area.append(badge, element("h2", null, text("pairTitle")), element("p", null, text("pairBody")), code, element("p", "hint", text("pairWaiting")));
+  showPairing(reply.ok.code);
   setTimeout(pair, 2000);
 }
 
 async function watch() {
   const reply = await ask({ op: "state" });
+  if (view.editing) {
+    if (reply.error || node("edit-problem").textContent === text("lockedTitle")) {
+      problem(reply.error ? text(reply.error === "locked" ? "lockedTitle" : "editFailed") : "");
+    }
+    setTimeout(watch, 3000);
+    return;
+  }
   if (reply.error && reply.error !== "unpaired") {
     view.watching = false;
     failed(reply.error);
@@ -405,7 +440,7 @@ async function saveEditor(event) {
   }
   if (reply.error) {
     const website = changes.some((change) => change.field === "website");
-    problem(text(reply.error === "not_found" ? "editGone" : reply.error === "invalid" && website ? "websiteInvalid" : "editFailed"));
+    problem(text(reply.error === "locked" ? "lockedTitle" : reply.error === "not_found" ? "editGone" : reply.error === "invalid" && website ? "websiteInvalid" : "editFailed"));
     return;
   }
   const changed = reply.ok.changed.map((name) => text(FIELD_NAMES[name]));
@@ -451,6 +486,8 @@ async function start() {
   }
   setVault("unlocked");
   view.suggested = Array.isArray(reply.ok) ? reply.ok : [];
+  view.cards = null;
+  view.paying = view.origin && secureOrigin(view.origin) && (await payingPage(view.tab.id, view.origin)) ? await loadCards() : [];
   node("search-box").hidden = false;
   const input = node("search");
   if (!view.ready) {

@@ -178,18 +178,21 @@ TestCase {
             { "name": "Edge", "state": "installed", "installs": false },
             { "name": "Firefox", "state": state, "installs": true },
             { "name": "Brave", "state": "missing", "installs": false },
-            { "name": "Vivaldi", "state": "unknown", "installs": false }
+            { "name": "Vivaldi", "state": "unknown", "installs": false },
+            { "name": "Chromium", "state": "missing", "installs": false, "apart": "snap" }
         ] })
         fake.screenReady("extension", JSON.stringify(found("missing")))
         tryVerify(() => named("browserRow:Vivaldi") !== null, 3000)
         const text = name => named("browserState:" + name).text
         compare(named("browserRow:Chrome"), null, "a connected browser is listed once")
-        verify(text("Google Chrome").startsWith("Paired "))
+        verify(text("Google Chrome").startsWith("Connected since "))
         verify(text("Edge").indexOf("Open it from the browser") > 0, text("Edge"))
-        compare(text("Firefox"), "The extension is not installed yet.")
-        compare(text("Brave"), "The extension is not available for this browser yet.")
-        verify(text("Vivaldi").startsWith("If the extension is there"))
-        for (const name of ["Google Chrome", "Edge", "Brave", "Vivaldi"]) {
+        compare(text("Firefox"), "Tessera fills passwords here once the extension is added.")
+        compare(named("installExtension:Firefox").text, "Add to Firefox")
+        compare(text("Brave"), "The extension for this browser is coming.")
+        compare(text("Vivaldi"), "The extension for this browser is coming.")
+        verify(text("Chromium").startsWith("Chromium is installed as a Snap"), "a browser Tessera cannot reach is named with the reason")
+        for (const name of ["Google Chrome", "Edge", "Brave", "Vivaldi", "Chromium"]) {
             verify(!named("installExtension:" + name).visible, name + " offers nothing it cannot do")
         }
         verify(!named("removeBrowser:Firefox").visible)
@@ -197,10 +200,12 @@ TestCase {
         compare(fake.last("installExtension"), ["installExtension", "Firefox"])
         verify(text("Firefox").startsWith("Firefox asks whether to add"), text("Firefox"))
         fake.screenReady("extension", JSON.stringify(found("installed")))
-        tryVerify(() => text("Firefox").indexOf("Open it from the browser") > 0)
+        tryVerify(() => text("Firefox") === "Added, waiting for you to allow it.")
+        const looked = fake.count("lookForExtension")
+        tryVerify(() => fake.count("lookForExtension") > looked, 4000, "the page follows the browser by itself")
         verify(!named("installExtension:Firefox").visible)
         fake.screenReady("browsers", JSON.stringify([{ "id": "b2", "name": "Firefox", "added": Date.UTC(2026, 11, 21, 12) }]))
-        tryVerify(() => named("browserState:Firefox").text.startsWith("Paired "), 3000)
+        tryVerify(() => named("browserState:Firefox").text.startsWith("Connected since "), 3000)
         fake.screenReady("extension", JSON.stringify({ "state": "missing", "browsers": [], "found": [{ "name": "Firefox", "state": "missing", "installs": true }] }))
         tryVerify(() => named("removeBrowser:Firefox") !== null && named("installExtension:Firefox").visible, 3000, "a paired browser that lost the extension can get it again")
         verify(named("removeBrowser:Firefox").visible)
@@ -219,7 +224,7 @@ TestCase {
         ]))
         wait(0)
         tryVerify(() => named("browserRow:Firefox") !== null, 3000, "Firefox is listed")
-        verify(named("browserState:Firefox").text.startsWith("Paired "), named("browserState:Firefox").text)
+        verify(named("browserState:Firefox").text.startsWith("Connected since "), named("browserState:Firefox").text)
         verify(named("browserState:Firefox").text.indexOf("2026") > 0)
         const dialog = findChild(main, "removeBrowserDialog")
         press("removeBrowser:Firefox")

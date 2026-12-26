@@ -296,25 +296,24 @@ Item {
                         color: theme.placeholderText
                         font.pixelSize: theme.fontSmall
                     }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: theme.spaceXs
-                        LabeledField { id: createPassword; objectName: "createPassword"; label: qsTr("Master password"); secret: true; issue: welcomeRoot.passwordIssue; onAccepted: createRepeat.field.forceActiveFocus() }
-                        Label {
-                            objectName: "createStrength"
-                            visible: createPassword.text.length >= 8 && welcomeRoot.passwordIssue.length === 0
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: welcomeRoot.strengthText(welcomeRoot.strength)
-                            color: welcomeRoot.strength >= 3 ? theme.synced : welcomeRoot.strength === 2 ? theme.warningText : theme.danger
-                            font.pixelSize: theme.fontSmall
-                        }
+                    LabeledField {
+                        id: createPassword
+                        objectName: "createPassword"
+                        readonly property bool rated: text.length >= 8 && issue.length === 0
+                        label: qsTr("Master password")
+                        secret: true
+                        reservedLines: 2
+                        issue: welcomeRoot.passwordIssue
+                        note: rated ? welcomeRoot.strengthText(welcomeRoot.strength) : issue.length > 0 ? "" : qsTr("The master password needs at least 8 characters")
+                        noteColor: !rated ? theme.placeholderText : welcomeRoot.strength >= 3 ? theme.synced : welcomeRoot.strength === 2 ? theme.warningText : theme.danger
+                        onAccepted: createRepeat.field.forceActiveFocus()
                     }
                     LabeledField {
                         id: createRepeat
                         objectName: "createRepeat"
                         label: qsTr("Repeat the master password")
                         secret: true
+                        reservedLines: 1
                         issue: welcomeRoot.repeatIssue
                         onAccepted: welcomeRoot.createHidden ? createHiddenPassword.field.forceActiveFocus() : welcomeRoot.submitCreate()
                         Connections { target: createRepeat.field; function onActiveFocusChanged() { if (!createRepeat.field.activeFocus && createRepeat.text.length > 0) welcomeRoot.repeatLeft = true } }
@@ -345,10 +344,11 @@ Item {
                             }
                         }
                         Label { objectName: "createHiddenIntro"; visible: welcomeRoot.createHidden; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("A hidden space is a second set of entries behind its own password. Unlocking with it shows only those entries, and nothing in the ordinary vault points to it. You can add more hidden spaces later."); color: theme.placeholderText; font.pixelSize: theme.fontSmall }
-                        LabeledField { visible: welcomeRoot.createHidden; id: createHiddenPassword; objectName: "createHiddenPassword"; label: qsTr("Hidden space password"); secret: true; issue: welcomeRoot.hiddenIssue; onAccepted: createHiddenRepeat.field.forceActiveFocus() }
+                        LabeledField { visible: welcomeRoot.createHidden; id: createHiddenPassword; reservedLines: 1; objectName: "createHiddenPassword"; label: qsTr("Hidden space password"); secret: true; issue: welcomeRoot.hiddenIssue; onAccepted: createHiddenRepeat.field.forceActiveFocus() }
                         LabeledField {
                             visible: welcomeRoot.createHidden
                             id: createHiddenRepeat
+                            reservedLines: 1
                             objectName: "createHiddenRepeat"
                             label: qsTr("Repeat the hidden space password")
                             secret: true
@@ -357,7 +357,7 @@ Item {
                             Connections { target: createHiddenRepeat.field; function onActiveFocusChanged() { if (!createHiddenRepeat.field.activeFocus && createHiddenRepeat.text.length > 0) welcomeRoot.hiddenRepeatLeft = true } }
                         }
                     }
-                    Label { objectName: "createError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
+                    SteadyLabel { objectName: "createError"; live: parent.visible; wanted: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
                     OverlayButton { id: createSubmitButton; objectName: "createSubmit"; variant: "primary"; Layout.fillWidth: true; Layout.preferredHeight: 38; text: main.wizardBusy ? qsTr("Creating…") : main.welcomeImport ? qsTr("Create the vault and import") : qsTr("Create the vault"); onClicked: welcomeRoot.submitCreate() }
                 }
 
@@ -408,7 +408,7 @@ Item {
                         Label { objectName: "restoreFileIssue"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: welcomeRoot.fileIssue; color: theme.danger; font.pixelSize: theme.fontSmall }
                     }
                     LabeledField { id: restorePassword; objectName: "restorePassword"; label: qsTr("Master password of the backup"); secret: true; issue: restorePassword.text.length === 0 && welcomeRoot.tried && welcomeRoot.restorePath.length > 0 ? qsTr("Type the password you used when the backup was made") : main.wizardField === "password" ? main.wizardError : ""; onEdited: main.wizardError = ""; onAccepted: welcomeRoot.submitRestore() }
-                    Label { objectName: "restoreError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardField.length > 0 ? "" : main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
+                    SteadyLabel { objectName: "restoreError"; live: parent.visible; wanted: main.wizardField.length > 0 ? "" : main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
                     OverlayButton { objectName: "restoreSubmit"; variant: "primary"; Layout.fillWidth: true; Layout.preferredHeight: 38; text: main.wizardBusy ? qsTr("Restoring…") : qsTr("Restore the vault"); onClicked: welcomeRoot.submitRestore() }
                 }
             }

@@ -3,7 +3,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
@@ -37,7 +37,7 @@ pub mod qobject {
         #[qproperty(bool, main_visible, cxx_name = "mainVisible")]
         #[qproperty(QString, main_section, cxx_name = "mainSection")]
         #[qproperty(bool, undo_available, cxx_name = "undoAvailable")]
-        #[qproperty(bool, focus_follows_mouse, cxx_name = "focusFollowsMouse")]
+        #[qproperty(bool, desktop_reports_focus, cxx_name = "desktopReportsFocus")]
         #[qproperty(bool, reduced_motion, cxx_name = "reducedMotion")]
         #[qproperty(QString, system_scheme, cxx_name = "systemScheme")]
         #[qproperty(bool, ssh_keys, cxx_name = "sshKeys", READ, CONSTANT)]
@@ -224,7 +224,7 @@ pub mod qobject {
         #[qinvokable]
         fn lock(self: Pin<&mut Backend>);
         #[qinvokable]
-        fn close(self: Pin<&mut Backend>);
+        fn close(self: Pin<&mut Backend>, reason: &QString);
         #[qinvokable]
         #[cxx_name = "searchEntries"]
         fn search_entries(self: Pin<&mut Backend>, candidates: &QString, query: &QString) -> QString;
@@ -678,7 +678,7 @@ pub struct BackendRust {
     main_visible: bool,
     main_section: QString,
     undo_available: bool,
-    focus_follows_mouse: bool,
+    desktop_reports_focus: bool,
     reduced_motion: bool,
     system_scheme: QString,
     ssh_keys: bool,
@@ -693,9 +693,7 @@ pub struct BackendRust {
     camera: Option<Camera>,
 }
 
-struct SystemClock {
-    started: Instant,
-}
+struct SystemClock;
 
 impl Clock for SystemClock {
     fn wall(&self) -> f64 {
@@ -703,7 +701,7 @@ impl Clock for SystemClock {
     }
 
     fn uptime(&self) -> Duration {
-        self.started.elapsed()
+        platform::uptime()
     }
 }
 
@@ -711,7 +709,7 @@ impl Default for BackendRust {
     fn default() -> Self {
         let socket = std::env::var_os("TESSERA_SOCKET").map_or_else(tessera_api::default_socket, std::path::PathBuf::from);
         let cache = platform::cache_dir();
-        let clock = Box::new(SystemClock { started: Instant::now() });
+        let clock = Box::new(SystemClock);
         let directory = crate::settings::config_dir();
         let preferences = crate::settings::load(&directory);
         let events: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(|_| {});
@@ -722,7 +720,7 @@ impl Default for BackendRust {
             main_visible: false,
             main_section: QString::default(),
             undo_available: false,
-            focus_follows_mouse: false,
+            desktop_reports_focus: false,
             reduced_motion: false,
             system_scheme: QString::default(),
             ssh_keys: features::SSH_KEYS,
@@ -823,8 +821,9 @@ impl Backend {
             return;
         }
         match event {
-            Event::FocusFollowsMouse(follows) => {
-                self.as_mut().set_focus_follows_mouse(follows);
+            Event::FocusPolicy { policy, reports_focus } => {
+                self.as_mut().set_desktop_reports_focus(reports_focus);
+                self.as_mut().rust_mut().controller.focus_policy = policy;
                 return;
             }
             Event::SystemDark(dark) => {
@@ -850,13 +849,16 @@ impl Backend {
         }
         let setup = matches!(event, Event::Show | Event::Quick) && self.rust().controller.needs_setup();
         let opened = matches!(event, Event::Open(_)) || setup;
+        if matches!(event, Event::Show | Event::Quick | Event::Open(_)) {
+            std::thread::spawn(platform::browser_apps::connect);
+        }
         let behind = matches!(event, Event::Quick) && *self.window_visible() && !*self.window_active();
         self.as_mut().drive(move |controller| match event {
             Event::Show => controller.show(),
             Event::Quick => controller.quick(),
-            Event::Close => controller.close(),
+            Event::Close => controller.close("asked to from outside"),
             Event::Quit => controller.quit(),
-            Event::Target { window, caption, class, desktop, external } => controller.target_changed(window, caption, class, desktop, external),
+            Event::Target { window, caption, class, desktop, kind } => controller.target_changed(window, caption, class, desktop, kind),
             Event::ImportTotp(uri) => controller.import_totp(&uri),
             Event::OpenFile(path) => controller.open_import(path),
             Event::Locked => controller.screen_locked(),
@@ -864,7 +866,7 @@ impl Backend {
             Event::Open(_) => controller.open_main(String::new()),
             Event::TypingAllowed => controller.typing_allowed(),
             Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
-            Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::SystemDark(_) | Event::QuickDeactivated | Event::Activation(_) => {}
+            Event::FocusPolicy { .. } | Event::ReducedMotion(_) | Event::SystemDark(_) | Event::QuickDeactivated | Event::Activation(_) => {}
         });
         if opened {
             native::use_activation_token(&QString::default());
@@ -904,8 +906,11 @@ impl Backend {
             Effect::Soon(reply) => deliver(&self.qt_thread(), reply),
             Effect::MarkUsed(path) => {
                 let client = self.rust().controller.client().clone();
+                let hidden = self.rust().controller.hidden_space();
                 thread::spawn(move || {
-                    if let Err(failure) = client.mark_used(&path) {
+                    if let Err(failure) = client.mark_used(&path)
+                        && !hidden
+                    {
                         eprintln!("Cannot remember that the entry was used: {failure}");
                     }
                 });
@@ -915,10 +920,14 @@ impl Backend {
                 native::clear_clipboard_if(&QString::from(value.as_str()));
             }
             Effect::Type { text, expected, valid_until } => self.type_text(text, expected, valid_until),
-            Effect::HoldFocus { window, typing } => platform::hold_focus(&window, typing),
+            Effect::HoldFocus(window) => platform::hold_focus(&window),
             Effect::ReleaseFocus => platform::release_focus(),
+            Effect::ReturnFocus(window) => platform::return_focus(&window),
             Effect::CancelTyping => self.rust().typer.cancel(),
-            Effect::OpenUrl(url) => native::open_url(&QString::from(&url)),
+            Effect::OpenUrl(url) => {
+                let opened = native::open_url(&QString::from(&url));
+                self.drive(move |controller| controller.url_opened(opened));
+            }
             Effect::HandOver(command) => {
                 eprintln!("A newer Tessera is installed, handing over to {command}");
                 self.hand_over(command);
@@ -928,6 +937,7 @@ impl Backend {
                 let program = crate::platform::autostart::program();
                 if let Err(error) = crate::platform::autostart::set(enabled, &program, crate::platform::autostart::ICON) {
                     eprintln!("Cannot change autostart: {error}");
+                    self.drive(Controller::autostart_failed);
                 }
             }
             Effect::Notify(message) => {
@@ -1150,8 +1160,9 @@ impl qobject::Backend {
         self.drive(Controller::lock);
     }
 
-    pub fn close(self: Pin<&mut Self>) {
-        self.drive(Controller::close);
+    pub fn close(self: Pin<&mut Self>, reason: &QString) {
+        let reason = reason.to_string();
+        self.drive(|controller| controller.close(&reason));
     }
 
     pub fn search_entries(mut self: Pin<&mut Self>, candidates: &QString, query: &QString) -> QString {
@@ -1482,6 +1493,8 @@ impl qobject::Backend {
         let status = controller.status.as_ref();
         let value = serde_json::json!({
             "known": status.is_some(),
+            "unreachable": controller.unreachable,
+            "vaultTrouble": controller.vault_trouble,
             "vault": status.is_some_and(|status| status.vault),
             "unlocked": controller.unlocked(),
             "devices": status.map_or(0, |status| status.devices),
@@ -1502,7 +1515,6 @@ impl qobject::Backend {
                 "opaqueRows": hidden.opaque_rows,
             }))),
             "syncing": controller.syncing,
-            "now": (controller::epoch() * 1000.0) as u64,
         });
         QString::from(&value.to_string())
     }

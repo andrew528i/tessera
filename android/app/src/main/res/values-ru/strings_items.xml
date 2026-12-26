@@ -121,6 +121,7 @@
     <string name="item_different_from_now">Отличия от текущей: %1$s</string>
     <string name="item_restore_version">Восстановить эту версию</string>
     <string name="history_now">Сейчас</string>
+    <string name="history_until">До %1$s</string>
     <string name="history_first">Самая ранняя сохранённая версия</string>
     <string name="history_no_changes">Видимых изменений нет</string>
     <string name="history_changed_list">Изменено: %1$s</string>

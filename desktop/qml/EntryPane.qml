@@ -8,15 +8,25 @@ Rectangle {
     readonly property var history: main.historyVersions && main.historyVersions.path === main.selectedPath ? main.historyVersions.versions : null
     readonly property var dateLocale: Qt.locale(main.settings.language && main.settings.language !== "system" ? main.settings.language : Qt.locale().name)
     property bool slowDetails: false
+    readonly property bool several: main.selectedPaths.length > 1
     property double editedClock: Date.now()
     function resetEditor() { editorForm.reset() }
-    function requestCloseEditor() {
+    function setPassword(password) {
+        if (editorForm.visible) {
+            editorForm.setPassword(password)
+        }
+    }
+    property var afterDiscard: () => {}
+    function leaveEditor(then) {
         if (editorForm.changed()) {
+            afterDiscard = then
             discardDialog.open()
         } else {
             main.cancelEditor()
+            then()
         }
     }
+    function requestCloseEditor() { leaveEditor(() => {}) }
     function trashEditedEntry() {
         const path = editorForm.originalPath
         if (path.length === 0) {
@@ -99,9 +109,9 @@ Rectangle {
 
     EmptyState {
         objectName: "detailsEmpty"
-        visible: !main.editing && !main.creatingEntry && main.selectedPath.length === 0
+        visible: !main.editing && !main.creatingEntry && (pane.several || main.selectedPath.length === 0)
         anchors.fill: parent
-        text: qsTr("Select an entry to see its details")
+        text: pane.several ? qsTr("%1 selected").arg(main.selectedPaths.length) : qsTr("Select an entry to see its details")
     }
 
     ColumnLayout {
@@ -110,7 +120,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
         spacing: theme.spaceM
-        visible: !main.editing && !main.creatingEntry && main.selectedPath.length > 0 && main.detailsTab === "details"
+        visible: !main.editing && !main.creatingEntry && !pane.several && main.selectedPath.length > 0 && main.detailsTab === "details"
 
         EntryDetails {
             id: detailsPanel
@@ -186,7 +196,7 @@ Rectangle {
         objectName: "historyView"
         anchors.fill: parent
         anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
-        visible: !main.editing && !main.creatingEntry && main.selectedPath.length > 0 && main.detailsTab === "history"
+        visible: !main.editing && !main.creatingEntry && !pane.several && main.selectedPath.length > 0 && main.detailsTab === "history"
         versions: pane.history
         nowChanges: main.historyVersions && main.historyVersions.path === main.selectedPath ? main.historyVersions.now : null
         markdownNotes: main.detailsFields.some(field => field.name === "notes" && !!field.markdown)
@@ -234,7 +244,7 @@ Rectangle {
         maxCardsHeight: height
         onEdited: {}
         onSaveRequested: function(request) { main.api.saveEntryFrom("main", JSON.stringify(request)) }
-        onGenerateRequested: {}
+        onGenerateRequested: main.requestPassword()
         onTotpCaptureRequested: main.api.captureEditorTotp("main", editorForm.originalPath, editorForm.title.trim(), editorForm.totpUri)
         cameraPresent: main.camera.present === true
         onVisibleChanged: if (visible && main.api) main.api.lookForCamera()
@@ -265,7 +275,10 @@ Rectangle {
         rejectText: qsTr("Keep editing")
         acceptObjectName: "discardAccept"
         rejectObjectName: "discardKeepEditing"
-        onAccepted: main.cancelEditor()
+        onAccepted: {
+            main.cancelEditor()
+            pane.afterDiscard()
+        }
         onRejected: Qt.callLater(editorForm.focusTitle)
     }
 

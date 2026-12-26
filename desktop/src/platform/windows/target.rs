@@ -84,7 +84,7 @@ fn active() -> Option<Window> {
 pub fn report() -> Option<Event> {
     let window = active().filter(|window| window.process != std::process::id())?;
     *LAST.lock().unwrap_or_else(PoisonError::into_inner) = Some(window.clone());
-    Some(Event::Target { window: window.name(), caption: window.caption(), class: window.program(), desktop: String::new(), external: true })
+    Some(Event::Target { window: window.name(), caption: window.caption(), class: window.program(), desktop: String::new(), kind: "window".into() })
 }
 
 pub fn remembered() -> Option<Window> {

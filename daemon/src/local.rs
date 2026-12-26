@@ -172,6 +172,8 @@ impl Session {
             Request::PageSaveCheck { token, origin, save } => self.page("save check", &token, |vault| page_save_check(vault, &origin, save)),
             Request::PageSave { token, origin, save, update, as_new } => self.page("save", &token, |vault| page_save(vault, &origin, save, update, as_new)),
             Request::PageUnsave { token, id } => self.page("unsave", &token, |vault| page_unsave(vault, id)),
+            Request::PageRested { token, visit } => self.page_rested(&token, visit),
+            Request::PageKeepGenerated { token, origin, password } => self.page("keep generated", &token, |vault| page_keep_generated(vault, &origin, &password)),
             Request::PageEditable { token, id } => self.page("editable", &token, |vault| page_editable(vault, id)),
             Request::PageEdit { token, id, changes } => self.page("edit", &token, |vault| page_edit(vault, id, &changes)),
             Request::BrowserPair { name, token } => self.browser_pair(&name, &token),
@@ -585,6 +587,8 @@ impl Session {
             | Request::PageSaveCheck { .. }
             | Request::PageSave { .. }
             | Request::PageUnsave { .. }
+            | Request::PageRested { .. }
+            | Request::PageKeepGenerated { .. }
             | Request::PageEditable { .. }
             | Request::PageEdit { .. }
             | Request::BrowserPair { .. }
@@ -614,6 +618,15 @@ impl Session {
             return Err(locked());
         }
         let sync = self.shared.status();
+        let members = self.shared.members()?;
+        let last_sync = self
+            .shared
+            .seen()?
+            .into_iter()
+            .filter(|(fingerprint, _)| *fingerprint != self.shared.me && members.contains(fingerprint))
+            .map(|(_, seen)| seen)
+            .chain(sync.last)
+            .max();
         let mut hidden = false;
         let mut hidden_status = None;
         let (recovery, newer_format) = match self.vault.as_mut() {
@@ -637,9 +650,9 @@ impl Session {
         ok(Status {
             vault: Vault::is_set_up(&self.shared.replica)?,
             unlocked: self.vault.is_some(),
-            devices: self.shared.members()?.devices.len(),
+            devices: members.devices.len(),
             listening: self.shared.listening(),
-            last_sync: sync.last,
+            last_sync,
             sync_error: sync.error,
             offline: sync.offline,
             waiting: sync.waiting,
@@ -670,6 +683,15 @@ impl Session {
         reply
     }
 
+    fn page_rested(&self, token: &Secret, visit: bool) -> Reply {
+        if !self.shared.browsers.allowed(token) {
+            return Err(ApiError::new(ErrorCode::Unpaired, "this browser is not paired with Tessera"));
+        }
+        let limit = if visit { "for too long" } else { "too fast" };
+        eprintln!("tesserad: a page kept changing {limit}, the browser extension rests on it until the next click");
+        done()
+    }
+
     fn browser_pair(&self, name: &str, token: &Secret) -> Reply {
         match self.shared.browsers.ask(name, token)? {
             extensions::Asked::Paired => ok(BrowserPairing { paired: true, code: None }),
@@ -697,13 +719,28 @@ impl Session {
             Some(name) => tessera_core::members::device_name(name)?,
             None => self.shared.name(),
         };
-        let mut vault = Vault::create_with_hidden(&self.shared.replica, password.as_bytes(), hidden.map(|secret| secret.as_bytes()), KdfParams::recommended()?)?;
-        let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.clone(), kind: DeviceKind::Desktop })?;
-        vault.add_statements(&[statement])?;
+        let kdf = KdfParams::recommended()?;
+        let vault = self.shared.found_vault(|path| Vault::create_with_hidden(path, password.as_bytes(), hidden.map(|secret| secret.as_bytes()), kdf))?;
+        let (vault, ()) = self.founded(vault, &name, |_| Ok(()))?;
         self.shared.set_name(name);
         self.opened(vault);
         self.shared.publish_profile()?;
         done()
+    }
+
+    fn founded<T>(&self, mut vault: Vault, name: &str, fill: impl FnOnce(&mut Vault) -> tessera_core::Result<T>) -> Result<(Vault, T), ApiError> {
+        let filled = vault
+            .sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.to_owned(), kind: DeviceKind::Desktop })
+            .and_then(|statement| vault.add_statements(&[statement]))
+            .and_then(|_| fill(&mut vault));
+        match filled {
+            Ok(filled) => Ok((vault, filled)),
+            Err(error) => {
+                drop(vault);
+                self.shared.forget_replica();
+                Err(error.into())
+            }
+        }
     }
 
     fn unlock(&mut self, password: &Secret) -> Reply {
@@ -790,23 +827,13 @@ impl Session {
             Some(kdf) => kdf,
             None => backup::info(&bytes)?.kdf,
         };
-        let mut vault = Vault::create(&self.shared.replica, password.as_bytes(), kdf)?;
         let name = if name.trim().is_empty() { self.shared.name() } else { tessera_core::members::device_name(name)? };
-        let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.clone(), kind: DeviceKind::Desktop })?;
-        vault.add_statements(&[statement])?;
-        let imported = match vault.import(&opened).and_then(|imported| vault.restore_opaque(&opened).map(|_| imported)) {
-            Ok(imported) => imported,
-            Err(error) => {
-                drop(vault);
-                let replica = self.shared.replica.clone();
-                for suffix in ["", "-wal", "-shm"] {
-                    let mut path = replica.clone().into_os_string();
-                    path.push(suffix);
-                    let _ = fs::remove_file(path);
-                }
-                return Err(error.into());
-            }
-        };
+        let vault = self.shared.found_vault(|path| Vault::create(path, password.as_bytes(), kdf))?;
+        let (vault, imported) = self.founded(vault, &name, |vault| {
+            let imported = vault.import(&opened)?;
+            vault.restore_opaque(&opened)?;
+            Ok(imported)
+        })?;
         self.shared.set_name(name);
         self.opened(vault);
         self.dirty = true;
@@ -901,7 +928,7 @@ impl Session {
 
 fn devices(shared: &Shared) -> Reply {
     let members = shared.members()?;
-    let seen: std::collections::BTreeMap<String, u64> = shared.server.lock().unwrap_or_else(std::sync::PoisonError::into_inner).seen()?.into_iter().collect();
+    let seen = shared.seen()?;
     let now = now_millis();
     let mut views: Vec<DeviceView> = members
         .devices
@@ -1121,6 +1148,12 @@ fn page_unsave(vault: &mut Vault, id: tessera_core::Id) -> Reply {
         return Err(ApiError::new(ErrorCode::Invalid, "only a login saved moments ago can be taken back from the browser"));
     }
     vault.trash_item(id)?;
+    done()
+}
+
+fn page_keep_generated(vault: &mut Vault, origin: &str, password: &str) -> Reply {
+    let place = page_origin(origin)?.host;
+    vault.keep_generated(password, &Origin { place: Some(place), ..Origin::default() }, now_millis())?;
     done()
 }
 

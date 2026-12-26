@@ -29,9 +29,12 @@ pub fn places() -> Vec<Place> {
             engine: *engine,
             profiles: env::var_os(base).map(|base| PathBuf::from(base).join(profiles)).into_iter().collect(),
             program: programs.iter().find(|path| path.file_name().is_some_and(|file| file.eq_ignore_ascii_case(program))).cloned(),
+            apart: None,
         })
         .collect()
 }
+
+pub fn connect() {}
 
 pub fn shipped() -> Option<PathBuf> {
     Some(env::current_exe().ok()?.parent()?.to_owned())

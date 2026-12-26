@@ -25,6 +25,7 @@ use crate::settings::{self, Settings};
 use crate::tray::{TrayModel, TrayState};
 use crate::{qr, totp};
 
+const GONE: &str = "no such item";
 const TASK_LABEL_CHARS: usize = 40;
 const CODES_SOON: &[Duration] = &[Duration::from_millis(300), Duration::from_millis(700)];
 const SEARCH_MEMORY: Duration = Duration::from_secs(300);
@@ -108,8 +109,9 @@ pub enum Effect {
     ClearClipboard(Zeroizing<String>),
     Type { text: Zeroizing<String>, expected: String, valid_until: f64 },
     CancelTyping,
-    HoldFocus { window: String, typing: bool },
+    HoldFocus(String),
     ReleaseFocus,
+    ReturnFocus(String),
     OpenUrl(String),
     HandOver(String),
     BindShortcut { shortcut: Option<String>, token: u64 },
@@ -149,6 +151,8 @@ enum PendingScreen {
     Health,
     Browsers,
     Devices,
+    Listen,
+    Activity,
     History(String),
 }
 
@@ -156,6 +160,12 @@ struct PendingCapture {
     editor: String,
     path: String,
     uri: Zeroizing<String>,
+}
+
+impl PendingCapture {
+    fn loose(uri: Zeroizing<String>) -> Self {
+        Self { editor: String::new(), path: String::new(), uri }
+    }
 }
 
 struct PendingTotp {
@@ -216,12 +226,15 @@ pub struct Controller {
     pub main: Main,
     pub settings: Settings,
     pub status: Option<Status>,
+    pub unreachable: bool,
+    pub vault_trouble: String,
     pub syncing: bool,
     pub follows_windows: bool,
     pub current_target: Arc<Mutex<String>>,
     pub shortcut_backend: shortcuts::Backend,
     target: String,
-    own_window_active: bool,
+    active_kind: String,
+    pub focus_policy: String,
     target_caption: String,
     typing_caption: String,
     quick_left: Option<Duration>,
@@ -259,7 +272,7 @@ pub struct Controller {
     editor_main: Option<String>,
     editor_quick: Option<String>,
     pending_edit: Option<String>,
-    pending_capture: Option<PendingCapture>,
+    captures: Vec<PendingCapture>,
     pending_totp: Option<PendingTotp>,
     offering_totp: bool,
     handing_over: bool,
@@ -279,6 +292,10 @@ pub struct Controller {
     settings_dir: PathBuf,
     pending_undo: Option<Undo>,
     pending_screens: VecDeque<PendingScreen>,
+    changing: bool,
+    autostart_asked: bool,
+    waiting_turns: VecDeque<Reply>,
+    change_waiting: bool,
     status_generation: u64,
     throttle_until: Option<Duration>,
     throttle_generation: u64,
@@ -292,6 +309,16 @@ pub struct Controller {
     search_running: bool,
     search_generation: u64,
     search_failed: bool,
+}
+
+fn focus_policy_name(policy: &str) -> &'static str {
+    match policy {
+        "0" => "click",
+        "1" => "follows mouse",
+        "2" => "under mouse",
+        "3" => "strictly under mouse",
+        _ => "unknown",
+    }
 }
 
 impl Controller {
@@ -313,16 +340,23 @@ impl Controller {
             main: Main::default(),
             settings,
             status: None,
+            unreachable: false,
+            vault_trouble: String::new(),
             syncing: false,
             settings_dir,
             pending_undo: None,
             pending_screens: VecDeque::new(),
+            changing: false,
+            autostart_asked: false,
+            waiting_turns: VecDeque::new(),
+            change_waiting: false,
             status_generation: 0,
             follows_windows: false,
             current_target: Arc::default(),
             shortcut_backend: shortcuts::Backend::Manual,
             target: String::new(),
-            own_window_active: false,
+            active_kind: String::new(),
+            focus_policy: String::new(),
             target_caption: String::new(),
             typing_caption: String::new(),
             quick_left: None,
@@ -360,7 +394,7 @@ impl Controller {
             editor_main: None,
             editor_quick: None,
             pending_edit: None,
-            pending_capture: None,
+            captures: Vec::new(),
             pending_totp: None,
             offering_totp: false,
             handing_over: false,
@@ -410,7 +444,7 @@ impl Controller {
 
     pub fn show(&mut self) {
         if self.window.visible {
-            self.close();
+            self.close("asked to show it again");
             return;
         }
         self.reveal();
@@ -423,7 +457,7 @@ impl Controller {
     pub fn quick(&mut self) {
         let just_left = self.quick_left.take().is_some_and(|at| self.clock.uptime().saturating_sub(at) < QUICK_FOCUS_SETTLE);
         if just_left || (self.window.visible && self.window.active) {
-            self.close();
+            self.close("its shortcut again");
         } else {
             self.reveal();
         }
@@ -442,9 +476,10 @@ impl Controller {
             self.open_main("welcome".to_owned());
             return;
         }
+        self.check_inactivity();
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
-        if self.follows_windows && self.own_window_active && !self.window.visible && !self.target.is_empty() {
+        if self.follows_windows && self.active_kind == "own" && !self.window.visible && !self.target.is_empty() {
             self.target.clear();
             self.last_search.clear();
             self.ui(Update::TargetContext { caption: String::new(), class: String::new(), desktop: String::new() });
@@ -466,18 +501,25 @@ impl Controller {
         self.load_codes_within(CODES_SOON);
     }
 
-    pub fn close(&mut self) {
+    fn hide(&mut self, reason: &str) {
+        if self.window.visible {
+            self.log(&format!("The quick window closes: {reason}"));
+        }
+        self.ui(Update::Hide);
+    }
+
+    pub fn close(&mut self, reason: &str) {
         self.cancel_pending_value();
         let active = self.window.active;
-        self.ui(Update::Hide);
+        self.hide(reason);
         if active {
-            self.hold_focus(false);
+            self.return_focus();
         }
     }
 
-    fn hold_focus(&mut self, typing: bool) {
+    fn return_focus(&mut self) {
         if self.follows_windows && !self.target.is_empty() {
-            self.effects.push(Effect::HoldFocus { window: self.target.clone(), typing });
+            self.effects.push(Effect::ReturnFocus(self.target.clone()));
         }
     }
 
@@ -491,10 +533,10 @@ impl Controller {
         }
     }
 
-    pub fn target_changed(&mut self, window: String, caption: String, class: String, desktop: String, external: bool) {
+    pub fn target_changed(&mut self, window: String, caption: String, class: String, desktop: String, kind: String) {
         window.clone_into(&mut self.current_target.lock().unwrap_or_else(PoisonError::into_inner));
-        self.own_window_active = !external;
-        if !external {
+        self.active_kind = kind;
+        if self.active_kind != "window" {
             return;
         }
         if self.target != window {
@@ -604,7 +646,7 @@ impl Controller {
                 return;
             }
             Err(failure) => {
-                eprintln!("Cannot search the notes: {failure}");
+                self.log(&format!("Cannot search the notes: {failure}"));
                 if !self.search_failed {
                     self.search_failed = true;
                     self.ui(Update::Error("Notes could not be searched. Titles, usernames and websites are still searched.".to_owned()));
@@ -643,7 +685,10 @@ impl Controller {
         self.ui(Update::StatusText("Unlocking the vault…".into()));
         let client = self.client.clone();
         self.work(
-            move || client.unlock(&password),
+            move || {
+                client.unlock(&password)?;
+                client.status()
+            },
             move |controller, unlocked| {
                 if token != controller.session_generation {
                     let client = controller.client.clone();
@@ -651,11 +696,12 @@ impl Controller {
                     return;
                 }
                 match unlocked {
-                    Ok(()) => {
+                    Ok(status) => {
                         controller.clear_throttle();
                         controller.last_activity = controller.clock.uptime();
                         controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
-                        controller.refresh_status();
+                        controller.status_generation += 1;
+                        controller.status_loaded(status);
                         controller.request_entries(token);
                     }
                     Err(Failure::Throttled { seconds, .. }) => {
@@ -785,8 +831,15 @@ impl Controller {
 
     pub fn open_url(&mut self, url: String) {
         if !url.is_empty() {
-            self.ui(Update::Hide);
             self.effects.push(Effect::OpenUrl(url));
+        }
+    }
+
+    pub fn url_opened(&mut self, opened: bool) {
+        if opened {
+            self.hide("a website opens");
+        } else {
+            self.ui(Update::Error("The website could not be opened. Check that a browser is installed.".into()));
         }
     }
 
@@ -797,7 +850,7 @@ impl Controller {
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
         if self.window.visible {
-            self.close();
+            self.close("a file is imported in the main window");
         }
         self.ui(Update::OpenImport(path));
     }
@@ -813,7 +866,7 @@ impl Controller {
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
         if self.locking || !self.client.unlocked() {
-            self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri: Zeroizing::new(normalized) });
+            self.keep_capture(PendingCapture::loose(Zeroizing::new(normalized)));
             self.unlock_required();
         } else {
             self.offer_totp(Zeroizing::new(normalized));
@@ -838,16 +891,36 @@ impl Controller {
             return;
         }
         *slot = target.clone();
-        let moved = self.pending_capture.as_ref().is_some_and(|pending| {
+        let moved = self.captures.iter().position(|pending| {
             pending.editor == editor && !(open && pending.path == path)
         });
-        if moved {
-            let pending = self.pending_capture.take().expect("pending");
-            if self.client.unlocked() && !self.locking {
-                self.offer_totp(pending.uri);
-            } else {
-                self.pending_capture = Some(pending);
-            }
+        if let Some(at) = moved {
+            let pending = self.captures.remove(at);
+            self.keep_capture(PendingCapture::loose(pending.uri));
+            self.offer_kept();
+        }
+    }
+
+    fn keep_capture(&mut self, capture: PendingCapture) {
+        self.captures.retain(|known| if capture.editor.is_empty() { known.uri != capture.uri } else { known.editor != capture.editor });
+        self.captures.push(capture);
+    }
+
+    fn capture_open(&self, capture: &PendingCapture) -> bool {
+        match capture.editor.as_str() {
+            "main" => self.editor_main.as_deref() == Some(capture.path.as_str()),
+            "quick" => self.editor_quick.as_deref() == Some(capture.path.as_str()),
+            _ => false,
+        }
+    }
+
+    fn offer_kept(&mut self) {
+        if self.locking || !self.client.unlocked() || self.offering_totp || self.pending_totp.is_some() {
+            return;
+        }
+        if let Some(at) = self.captures.iter().position(|capture| !self.capture_open(capture)) {
+            let capture = self.captures.remove(at);
+            self.offer_totp(capture.uri);
         }
     }
 
@@ -855,26 +928,21 @@ impl Controller {
         if uri.is_empty() {
             return;
         }
-        self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri: Zeroizing::new(uri) });
-        if self.client.unlocked() && !self.locking {
-            let pending = self.pending_capture.take().expect("pending");
-            self.offer_totp(pending.uri);
-        }
+        self.keep_capture(PendingCapture::loose(Zeroizing::new(uri)));
+        self.offer_kept();
     }
 
     pub fn discard_editor_totp(&mut self, editor: String, path: String) {
-        if self.pending_capture.as_ref().is_some_and(|pending| pending.editor == editor && pending.path == path) {
-            self.pending_capture = None;
-        }
+        self.captures.retain(|pending| pending.editor != editor || pending.path != path);
     }
 
     fn offer_totp(&mut self, uri: Zeroizing<String>) {
-        if self.offering_totp {
-            self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
+        if self.offering_totp || self.pending_totp.is_some() {
+            self.keep_capture(PendingCapture::loose(uri));
             return;
         }
         if self.locking || !self.client.unlocked() {
-            self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
+            self.keep_capture(PendingCapture::loose(uri));
             self.unlock_required();
             return;
         }
@@ -887,7 +955,7 @@ impl Controller {
             move |controller, result| {
                 if token != controller.session_generation {
                     controller.offering_totp = false;
-                    controller.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
+                    controller.keep_capture(PendingCapture::loose(uri));
                     return;
                 }
                 controller.offering_totp = false;
@@ -895,7 +963,6 @@ impl Controller {
                     Ok((destination, old_account)) => {
                         let totp = Totp::parse(&uri).ok();
                         let payload = offer_payload(&uri, &destination, old_account.as_deref(), totp.as_ref());
-                        controller.pending_capture = None;
                         controller.pending_totp = Some(PendingTotp { uri, destination, old_account });
                         controller.main.visible = true;
                         controller.main.section = "passwords".into();
@@ -908,11 +975,11 @@ impl Controller {
                         }
                     }
                     Err(failure) if failure.locked() => {
-                        controller.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
+                        controller.keep_capture(PendingCapture::loose(uri));
                         controller.unlock_required();
                     }
                     Err(failure) => {
-                        controller.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
+                        controller.keep_capture(PendingCapture::loose(uri));
                         controller.ui(Update::Error(failure.message().to_owned()));
                     }
                 }
@@ -974,6 +1041,9 @@ impl Controller {
             },
             move |controller, saved| {
                 if token != controller.session_generation {
+                    if saved.is_err() {
+                        controller.keep_capture(PendingCapture::loose(keep.uri));
+                    }
                     return;
                 }
                 controller.reading_value = false;
@@ -985,6 +1055,7 @@ impl Controller {
                         controller.ui(Update::EntrySavedOpen { editor: "main".into(), path });
                         controller.ui(Update::MainShow("passwords".into()));
                         controller.load_entries(true);
+                        controller.offer_kept();
                     }
                     Ok(_) => {}
                     Err(failure) if failure.locked() => {
@@ -1008,6 +1079,7 @@ impl Controller {
     pub fn reject_totp_offer(&mut self) {
         if self.pending_totp.take().is_some() {
             self.ui(Update::MutationFinished(crate::native::tr("The scanned code was not saved.")));
+            self.offer_kept();
         }
     }
 
@@ -1138,7 +1210,7 @@ impl Controller {
             return;
         };
         self.ui(Update::Loading(true));
-        self.ui(Update::Hide);
+        self.hide("a QR code is read from the screen");
         self.work(
             || {
                 thread::sleep(CAPTURE_DELAY);
@@ -1198,14 +1270,16 @@ impl Controller {
     }
 
     pub fn preview_import_row(&mut self, path: String, password: Zeroizing<String>, key_file: String, key: String) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.wait_turn(move |controller| controller.preview_import_row(path, password, key_file, key));
             return;
         }
         let token = self.session_generation;
         self.reading_value = true;
         let client = self.client.clone();
+        let asked = key.clone();
         self.work(
-            move || client.preview_import_row(&path, &password, &key_file, &key),
+            move || client.preview_import_row(&path, &password, &key_file, &asked),
             move |controller, details| {
                 if token != controller.session_generation {
                     return;
@@ -1213,7 +1287,7 @@ impl Controller {
                 controller.reading_value = false;
                 match details {
                     Ok(details) => {
-                        let json = serde_json::to_string(&details).unwrap_or_else(|_| "{}".to_owned());
+                        let json = serde_json::json!({ "key": key, "details": details }).to_string();
                         controller.ui(Update::ImportRow(json));
                     }
                     Err(failure) => controller.import_failed(failure, -1),
@@ -1224,6 +1298,7 @@ impl Controller {
 
     pub fn verify_password(&mut self, password: Zeroizing<String>) {
         if self.locking || self.reading_value || self.loading_entries {
+            self.wait_turn(move |controller| controller.verify_password(password));
             return;
         }
         let token = self.session_generation;
@@ -1253,7 +1328,8 @@ impl Controller {
     }
 
     pub fn import_file(&mut self, path: String, password: Zeroizing<String>, key_file: String, placement: String, group: String, request: i32) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.change_waits(move |controller| controller.import_file(path, password, key_file, placement, group, request));
             return;
         }
         let placement = match placement.as_str() {
@@ -1262,6 +1338,7 @@ impl Controller {
             _ => Placement::General,
         };
         let token = self.session_generation;
+        self.changing = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -1273,6 +1350,7 @@ impl Controller {
                 if token != controller.session_generation {
                     return;
                 }
+                controller.changing = false;
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
                 match report {
@@ -1313,7 +1391,8 @@ impl Controller {
     }
 
     pub fn load_activity(&mut self) {
-        if self.activity_busy(String::new()) {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.queue_screen(PendingScreen::Activity);
             return;
         }
         let token = self.session_generation;
@@ -1495,6 +1574,7 @@ impl Controller {
 
     pub fn export_passkey(&mut self, path: String, credential: String, password: Zeroizing<String>, file: String) {
         if self.locking || self.reading_value || self.loading_entries {
+            self.wait_turn(move |controller| controller.export_passkey(path, credential, password, file));
             return;
         }
         let token = self.session_generation;
@@ -1513,6 +1593,7 @@ impl Controller {
                 controller.ui(Update::Loading(false));
                 match done {
                     Ok(()) => controller.ui(Update::StatusText("Passkey saved to the file".into())),
+                    Err(failure) if failure.locked() => controller.unlock_required(),
                     Err(failure) => {
                         if let Failure::Throttled { seconds, .. } = &failure {
                             controller.throttle(*seconds);
@@ -1576,10 +1657,12 @@ impl Controller {
 
     pub fn save_entry_from(&mut self, editor: String, request: Value) {
         if self.locking || self.reading_value || self.loading_entries {
+            self.change_waits(move |controller| controller.save_entry_from(editor, request));
             return;
         }
         let editor = if editor.is_empty() { "main".to_owned() } else { editor };
-        let created = request.get("originalPath").and_then(Value::as_str).unwrap_or_default().is_empty();
+        let edited = request.get("originalPath").and_then(Value::as_str).unwrap_or_default().to_owned();
+        let created = edited.is_empty();
         let is_login = request.get("kind").and_then(Value::as_str).unwrap_or("login") == "login";
         let title = request.get("title").and_then(Value::as_str).unwrap_or_default().trim().to_owned();
         let captured_totp = request.get("capturedTotp").and_then(Value::as_bool).unwrap_or(false);
@@ -1593,6 +1676,7 @@ impl Controller {
             .and_then(Value::as_str)
             .is_some_and(|password| !password.is_empty());
         let token = self.session_generation;
+        self.changing = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -1615,16 +1699,16 @@ impl Controller {
                 if token != controller.session_generation {
                     return;
                 }
+                controller.changing = false;
                 match saved {
                     Ok(outcome) if controller.client.unlocked() => {
                         controller.reading_value = false;
-                        let captured = controller.pending_capture.as_ref().is_some_and(|pending| {
-                            pending.editor == editor && (pending.path.is_empty() || pending.path == outcome.path)
-                        });
+                        let kept = controller.captures.len();
+                        controller.captures.retain(|pending| pending.editor != editor || !pending.path.is_empty() && pending.path != outcome.path);
+                        let captured = controller.captures.len() < kept;
                         let message = saved_outcome_message(&outcome);
                         let path = outcome.path;
                         if captured {
-                            controller.pending_capture = None;
                             controller.ui(Update::EntrySavedOpen { editor, path });
                         } else {
                             controller.ui(Update::EntrySaved { editor, path });
@@ -1641,6 +1725,14 @@ impl Controller {
                         controller.reading_value = false;
                         controller.ui(Update::Duplicate { editor, path, message: crate::native::tr(&message) });
                         controller.load_entries(false);
+                    }
+                    Err(Failure::Conflict(_)) => {
+                        controller.reading_value = false;
+                        controller.ui(Update::Loading(false));
+                        controller.ui(Update::Error("This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.".into()));
+                        let data = serde_json::json!({ "editor": editor, "path": edited }).to_string();
+                        controller.ui(Update::Screen { screen: "editorConflict", data });
+                        controller.load_entries(true);
                     }
                     Err(failure) => controller.mutation_failed(token, &failure),
                 }
@@ -1724,13 +1816,14 @@ impl Controller {
                 match codes {
                     Ok(codes) if controller.current_session(token) => controller.ui(Update::SmsCodes(codes)),
                     Ok(_) => {}
-                    Err(failure) => eprintln!("SMS codes are not available: {failure}"),
+                    Err(failure) => controller.log(&format!("SMS codes are not available: {failure}")),
                 }
             },
         );
     }
 
     pub fn touch(&mut self) {
+        self.check_inactivity();
         self.last_activity = self.clock.uptime();
     }
 
@@ -1778,12 +1871,16 @@ impl Controller {
             return;
         }
         let named = failure.focus_lost.then(|| self.named_window("%1 lost the focus during Auto-Type. Typing stopped.")).flatten();
-        let message = named.unwrap_or(failure.message);
-        self.typing_failed(message, failure.offer_copy, failure.permission, value);
+        let reason = failure.message.clone();
+        self.typing_failed(&reason, named.unwrap_or(failure.message), failure.offer_copy, failure.permission, value);
     }
 
-    fn typing_failed(&mut self, message: String, offer_copy: bool, permission: bool, value: Option<(Zeroizing<String>, bool)>) {
-        eprintln!("Auto-Type stopped: {message}");
+    fn typing_failed(&mut self, reason: &str, message: String, offer_copy: bool, permission: bool, value: Option<(Zeroizing<String>, bool)>) {
+        if self.follows_windows {
+            self.log(&format!("Auto-Type stopped: {reason} (active: {}, focus policy: {})", self.active_kind, focus_policy_name(&self.focus_policy)));
+        } else {
+            self.log(&format!("Auto-Type stopped: {reason}"));
+        }
         self.offered = value.filter(|_| offer_copy);
         let secret = self.offered.as_ref().is_some_and(|(_, secret)| *secret);
         self.ui(Update::TypingFailed { message, offer_copy: self.offered.is_some(), secret, permission });
@@ -1819,6 +1916,7 @@ impl Controller {
         TrayModel {
             vault: status.is_none_or(|status| status.vault),
             unlocked: self.unlocked(),
+            alone: status.is_some_and(|status| status.devices <= 1),
             syncing: self.syncing,
             last_sync: status.and_then(|status| status.last_sync).unwrap_or(0),
             sync_error: status.and_then(|status| status.sync_error.clone()),
@@ -1854,8 +1952,8 @@ impl Controller {
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
         if self.window.visible {
+            self.hide("the entry opens in the main window");
             self.window.visible = false;
-            self.ui(Update::Hide);
         }
         self.main.visible = true;
         self.main.section = "passwords".to_owned();
@@ -1871,7 +1969,7 @@ impl Controller {
     pub fn open_main(&mut self, section: String) {
         let section = if section.is_empty() { "passwords".to_owned() } else { section };
         if self.window.visible {
-            self.close();
+            self.close("the main window opens");
         }
         self.main.visible = true;
         self.main.section.clone_from(&section);
@@ -1889,7 +1987,7 @@ impl Controller {
     }
 
     pub fn quit(&mut self) {
-        if self.pending_capture.is_some() || self.pending_totp.is_some() {
+        if !self.captures.is_empty() || self.pending_totp.is_some() {
             self.effects.push(Effect::Notify(crate::native::tr("The scanned code was not saved.")));
         }
         self.lock_session(false);
@@ -1914,6 +2012,11 @@ impl Controller {
                 if token != controller.session_generation || asked != controller.status_generation {
                     return;
                 }
+                controller.unreachable = status.is_err();
+                controller.vault_trouble = match &status {
+                    Err(failure) if failure.import_kind() == "storage" => failure.message().to_owned(),
+                    _ => String::new(),
+                };
                 match status {
                     Ok(status) if controller.session_ended() => {
                         controller.status = Some(status);
@@ -1922,8 +2025,12 @@ impl Controller {
                     Ok(status) => controller.status_loaded(status),
                     Err(_) => {
                         controller.status = None;
-                        controller.ui(Update::StatusChanged);
-                                }
+                        if controller.session_ended() {
+                            controller.lock_session(true);
+                        } else {
+                            controller.ui(Update::StatusChanged);
+                        }
+                    }
                 }
             },
         );
@@ -1939,40 +2046,49 @@ impl Controller {
         if changes != self.changes_shown && self.entries_shown && (self.window.visible || self.main.visible) && !self.loading_entries && !self.reading_value && !self.typing_active {
             self.changes_shown = changes;
             self.load_entries(true);
+            if self.main.visible && self.main.section == "trash" {
+                self.load_trash();
+            }
         }
     }
 
     pub fn sync_now(&mut self) {
-        if self.syncing || self.locking || self.reading_value || !self.client.unlocked() {
+        if self.syncing || self.locking || !self.client.unlocked() {
             return;
         }
         self.syncing = true;
+        self.ui(Update::StatusChanged);
         let token = self.session_generation;
         let client = self.client.clone();
         self.work(
-            move || client.sync_now(),
-            move |controller, synced| {
+            move || {
+                let report = client.sync_now()?;
+                Ok((report, client.status()?))
+            },
+            move |controller, synced: Outcome<(tessera_api::SyncReport, Status)>| {
                 controller.syncing = false;
-                    if token != controller.session_generation {
+                if token != controller.session_generation {
+                    controller.ui(Update::StatusChanged);
                     return;
                 }
                 match synced {
-                    Ok(report) => {
-                        if let Some(status) = controller.status.as_mut() {
-                            status.last_sync = Some((epoch() * 1000.0) as u64);
-                            status.sync_error = None;
-                        }
+                    Ok((report, status)) => {
+                        controller.status = Some(status);
                         controller.ui(Update::StatusChanged);
-                        let message = crate::native::trn("Synced: %1 received, %2 sent", &[&report.received.to_string(), &report.sent.to_string()]);
+                        let message = if report.peers > 0 {
+                            crate::native::trn("Synced: %1 received, %2 sent", &[&report.received.to_string(), &report.sent.to_string()])
+                        } else {
+                            crate::native::tr("No other device is ready to sync right now")
+                        };
                         controller.ui(Update::Status(message.clone()));
                         controller.effects.push(Effect::Notify(message));
-                        controller.refresh_status();
                         if controller.window.visible || controller.main.visible {
                             controller.load_entries(true);
                         }
                     }
                     Err(failure) if failure.locked() => controller.unlock_required(),
                     Err(failure) => {
+                        controller.ui(Update::StatusChanged);
                         controller.failed(failure.message());
                         controller.refresh_status();
                     }
@@ -2015,6 +2131,7 @@ impl Controller {
     fn save_settings(&mut self) {
         if let Err(error) = settings::save(&self.settings_dir, &self.settings) {
             eprintln!("Cannot save the settings: {error}");
+            self.ui(Update::Error("The settings could not be saved. Check the free space on the disk.".into()));
         }
         self.ui(Update::SettingsChanged);
     }
@@ -2129,6 +2246,7 @@ impl Controller {
             return;
         }
         self.settings.autostart = enabled;
+        self.autostart_asked = true;
         self.effects.push(Effect::ApplyAutostart(enabled));
         self.save_settings();
     }
@@ -2137,6 +2255,15 @@ impl Controller {
         if !(self.settings.autostart_managed && enabled) {
             self.effects.push(Effect::ApplyAutostart(enabled));
         }
+    }
+
+    pub fn autostart_failed(&mut self) {
+        if !std::mem::take(&mut self.autostart_asked) {
+            return;
+        }
+        self.settings.autostart = !self.settings.autostart;
+        self.save_settings();
+        self.ui(Update::Error("The start at login could not be changed. Check that your settings folder can be written to.".into()));
     }
 
     pub fn set_tray_icon(&mut self, enabled: bool) {
@@ -2309,6 +2436,7 @@ impl Controller {
 
     fn onboarding_failed(&mut self, failure: &Failure) {
         self.failed(failure.message());
+        self.refresh_status();
         let field = failure.restore_field();
         if !field.is_empty() {
             self.ui(Update::Screen { screen: "wizardField", data: Value::from(field).to_string() });
@@ -2514,13 +2642,19 @@ impl Controller {
     }
 
     fn pairing<T: serde::Serialize + Send + 'static>(&mut self, screen: &'static str, job: impl FnOnce(&Client) -> Outcome<T> + Send + 'static) {
+        let token = self.session_generation;
         let client = self.client.clone();
         self.work(
             move || job(&client),
-            move |controller, answered| match answered {
-                Ok(value) => controller.show_screen(screen, &value),
-                Err(failure) if failure.locked() && screen == "guest" => controller.unlock_required(),
-                Err(failure) => controller.show_screen(screen, &serde_json::json!({ "failed": failure.message() })),
+            move |controller, answered| {
+                if token != controller.session_generation && !screen.starts_with("join") {
+                    return;
+                }
+                match answered {
+                    Ok(value) => controller.show_screen(screen, &value),
+                    Err(failure) if failure.locked() && screen == "guest" => controller.unlock_required(),
+                    Err(failure) => controller.show_screen(screen, &serde_json::json!({ "failed": failure.message() })),
+                }
             },
         );
     }
@@ -2615,6 +2749,10 @@ impl Controller {
     }
 
     pub fn load_listen(&mut self) {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.queue_screen(PendingScreen::Listen);
+            return;
+        }
         self.screen("listen", |client| client.listen());
     }
 
@@ -2749,7 +2887,10 @@ impl Controller {
         self.mutate_then(
             move |client| {
                 for path in &paths {
-                    client.purge_entry(path)?;
+                    match client.purge_entry(path) {
+                        Err(failure) if failure.raw() == GONE => {}
+                        purged => purged?,
+                    }
                 }
                 Ok(())
             },
@@ -2832,6 +2973,9 @@ impl Controller {
     }
 
     pub fn undo(&mut self) {
+        if self.changing || self.change_waiting {
+            return;
+        }
         let Some(undo) = self.pending_undo.take() else {
             return;
         };
@@ -2950,10 +3094,12 @@ impl Controller {
             self.failed("Enter the other master password");
             return;
         }
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.change_waits(move |controller| controller.recover(password));
             return;
         }
         let token = self.session_generation;
+        self.changing = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -3001,7 +3147,7 @@ impl Controller {
             || self.main.visible
             || self.editor_main.is_some()
             || self.editor_quick.is_some()
-            || self.pending_capture.is_some()
+            || !self.captures.is_empty()
             || self.pending_totp.is_some()
             || self.typing_active
             || self.pending_value
@@ -3011,6 +3157,9 @@ impl Controller {
     }
 
     fn ui(&mut self, update: Update) {
+        if matches!(update, Update::MutationFinished(_) | Update::Status(_) | Update::Error(_)) && self.pending_undo.take().is_some() {
+            self.effects.push(Effect::Ui(Update::UndoAvailable(false)));
+        }
         match &update {
             Update::Hide => self.window.visible = false,
             Update::Open(_) => self.window.visible = true,
@@ -3030,6 +3179,22 @@ impl Controller {
         })));
     }
 
+    fn change_waits(&mut self, change: impl FnOnce(&mut Controller) + Send + 'static) {
+        if !self.locking && !self.changing && !self.change_waiting {
+            self.change_waiting = true;
+            self.wait_turn(move |controller| {
+                controller.change_waiting = false;
+                change(controller);
+            });
+        }
+    }
+
+    fn wait_turn(&mut self, turn: impl FnOnce(&mut Controller) + Send + 'static) {
+        if !self.locking {
+            self.waiting_turns.push_back(Box::new(turn));
+        }
+    }
+
     fn queue_screen(&mut self, screen: PendingScreen) {
         self.pending_screens.retain(|queued| queued != &screen);
         self.pending_screens.push_back(screen);
@@ -3039,11 +3204,17 @@ impl Controller {
         if self.locking || self.reading_value || self.loading_entries || !self.client.unlocked() {
             return;
         }
+        if let Some(turn) = self.waiting_turns.pop_front() {
+            turn(self);
+            return;
+        }
         match self.pending_screens.pop_front() {
             Some(PendingScreen::Trash) => self.load_trash(),
             Some(PendingScreen::Health) => self.load_health(),
             Some(PendingScreen::Browsers) => self.load_browsers(),
             Some(PendingScreen::Devices) => self.load_devices(),
+            Some(PendingScreen::Listen) => self.load_listen(),
+            Some(PendingScreen::Activity) => self.load_activity(),
             Some(PendingScreen::History(path)) => self.load_history(path),
             None => {}
         }
@@ -3087,11 +3258,17 @@ impl Controller {
         self.editor_main = None;
         self.editor_quick = None;
         self.pending_edit = None;
+        self.changing = false;
+        self.change_waiting = false;
+        self.waiting_turns.clear();
+        if self.pending_undo.take().is_some() {
+            self.ui(Update::UndoAvailable(false));
+        }
         self.last_search.clear();
         self.last_search_time = None;
         self.forget_searches();
         if let Some(pending) = self.pending_totp.take() {
-            self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri: pending.uri });
+            self.keep_capture(PendingCapture::loose(pending.uri));
         }
         self.details_path.clear();
         self.details_refresh_pending = false;
@@ -3114,7 +3291,11 @@ impl Controller {
         self.client.cancel();
         self.clear_clipboard();
         self.ui(Update::ClearSecrets);
-        self.ui(if show_unlock { Update::ShowUnlock } else { Update::Hide });
+        if show_unlock {
+            self.ui(Update::ShowUnlock);
+        } else {
+            self.hide("the vault is locked");
+        }
         self.ui(Update::StatusChanged);
         let client = self.client.clone();
         self.work(
@@ -3146,6 +3327,11 @@ impl Controller {
             Err(failure) if failure.locked() => {
                 self.entries_stopped();
                 self.unlock_required();
+            }
+            Err(failure) if self.entries_shown => {
+                self.entries_stopped();
+                self.refresh_again = false;
+                self.ui(Update::Error(failure.message().to_owned()));
             }
             Err(failure) => {
                 self.client.lock_session();
@@ -3196,20 +3382,7 @@ impl Controller {
         }
         self.ui(Update::Entries { entries, groups });
         self.fetch_icons(wanted);
-        if let Some(pending) = self.pending_capture.take() {
-            let open = match pending.editor.as_str() {
-                "main" => self.editor_main.as_deref() == Some(pending.path.as_str()),
-                "quick" => self.editor_quick.as_deref() == Some(pending.path.as_str()),
-                _ => false,
-            };
-            if open {
-                self.pending_capture = Some(pending);
-            } else if !self.offering_totp {
-                self.offer_totp(pending.uri);
-            } else {
-                self.pending_capture = Some(pending);
-            }
-        }
+        self.offer_kept();
         if !self.reload_error.is_empty() {
             let message = std::mem::take(&mut self.reload_error);
             self.ui(Update::Error(message));
@@ -3228,7 +3401,13 @@ impl Controller {
         self.refresh_queued_details();
     }
 
-    fn hidden_space(&self) -> bool {
+    fn log(&self, line: &str) {
+        if !self.hidden_space() {
+            eprintln!("{line}");
+        }
+    }
+
+    pub fn hidden_space(&self) -> bool {
         self.status.as_ref().is_some_and(|status| status.hidden)
     }
 
@@ -3290,6 +3469,7 @@ impl Controller {
     ) {
         let token = self.session_generation;
         self.work(job, move |controller, outcome| match outcome {
+            _ if token != controller.session_generation => {}
             Ok(value) if controller.current_session(token) => then(controller, value),
             Ok(_) => {}
             Err(failure) if failure.locked() => controller.unlock_required(),
@@ -3321,8 +3501,13 @@ impl Controller {
             self.failed("The TOTP expired before it could be used. Request a new code.");
             return;
         }
-        self.ui(Update::Hide);
-        self.hold_focus(action != "copy");
+        if action != "copy" && self.follows_windows {
+            self.effects.push(Effect::HoldFocus(self.target.clone()));
+        }
+        self.hide(if action == "copy" { "a value was copied" } else { "a value is typed" });
+        if action == "copy" {
+            self.return_focus();
+        }
         if !path.is_empty() {
             self.mark_used(path.to_owned());
         }
@@ -3365,19 +3550,16 @@ impl Controller {
             return;
         }
         let refusal = if valid_until > 0.0 && self.clock.wall() >= valid_until {
-            Some((crate::native::tr("The TOTP expired. Auto-Type stopped; nothing was copied."), false))
+            Some(("The TOTP expired. Auto-Type stopped; nothing was copied.", false))
         } else if self.follows_windows && expected.is_empty() {
-            Some((crate::native::tr("Target window is unknown. Auto-Type stopped; nothing was copied."), true))
-        } else if self.follows_windows && expected != self.target {
-            let message = self.named_window("%1 is no longer the active window. Auto-Type stopped; nothing was copied.");
-            Some((message.unwrap_or_else(|| crate::native::tr("Window changed. Auto-Type stopped; nothing was copied.")), true))
+            Some(("Target window is unknown. Auto-Type stopped; nothing was copied.", true))
         } else {
             None
         };
         if let Some((message, offer_copy)) = refusal {
             self.typing_finished();
             let value = self.typing_value.take();
-            self.typing_failed(message, offer_copy, false, value);
+            self.typing_failed(message, crate::native::tr(message), offer_copy, false, value);
             return;
         }
         self.effects.push(Effect::Type { text: value, expected, valid_until });
@@ -3550,7 +3732,6 @@ impl Controller {
                     }
                 };
                 if !still_open {
-                    self.pending_capture = Some(PendingCapture { editor, path, uri: Zeroizing::new(normalized.clone()) });
                     self.offer_totp(Zeroizing::new(normalized));
                     return;
                 }
@@ -3562,7 +3743,7 @@ impl Controller {
                     String::new()
                 };
                 let new_account = totp.as_ref().map_or_else(|| site.clone(), |parsed| parsed.account_name(&site));
-                self.pending_capture = Some(PendingCapture { editor: editor.clone(), path: path.clone(), uri: Zeroizing::new(normalized.clone()) });
+                self.keep_capture(PendingCapture { editor: editor.clone(), path: path.clone(), uri: Zeroizing::new(normalized.clone()) });
                 self.ui(Update::EditorTotp { editor, path, uri: normalized, replace, old_account, new_account, site });
             }
             Err(error) => self.ui(Update::Error(error)),
@@ -3579,11 +3760,16 @@ impl Controller {
         message: &'static str,
         after: impl FnOnce(&mut Controller) + Send + 'static,
     ) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+        if self.typing_active {
             self.failed("The vault is busy. Try again in a moment.");
             return;
         }
+        if self.locking || self.reading_value || self.loading_entries {
+            self.change_waits(move |controller| controller.mutate_then(operation, message, after));
+            return;
+        }
         let token = self.session_generation;
+        self.changing = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -3621,10 +3807,15 @@ impl Controller {
         operation: impl FnOnce(&Client) -> Outcome<(T, String)> + Send + 'static,
         after: impl FnOnce(&mut Controller, T) + Send + 'static,
     ) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+        if self.typing_active {
+            return;
+        }
+        if self.locking || self.reading_value || self.loading_entries {
+            self.change_waits(move |controller| controller.mutate_outcome(progress, operation, after));
             return;
         }
         let token = self.session_generation;
+        self.changing = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -3657,6 +3848,7 @@ impl Controller {
     }
 
     fn mutation_stopped(&mut self) {
+        self.changing = false;
         self.reading_value = false;
         self.ui(Update::Loading(false));
     }
@@ -3690,12 +3882,15 @@ impl Controller {
             return;
         }
         self.load_entries(false);
+        if self.main.section == "trash" {
+            self.load_trash();
+        }
     }
 
     fn failed(&mut self, message: &str) {
         self.fail_reset();
         let message = if message.is_empty() { "Tessera request failed" } else { message };
-        eprintln!("Desktop error: {message}");
+        self.log(&format!("Desktop error: {message}"));
         self.ui(Update::Error(message.to_owned()));
     }
 
@@ -4058,7 +4253,7 @@ mod tests {
     }
 
     fn target(controller: &mut Controller, window: &str) {
-        controller.target_changed(window.to_owned(), String::new(), String::new(), String::new(), !window.is_empty());
+        controller.target_changed(window.to_owned(), String::new(), String::new(), String::new(), if window.is_empty() { "none" } else { "window" }.into());
         controller.take_effects();
     }
 
@@ -4130,6 +4325,17 @@ mod tests {
         assert_eq!(cleared(&effects), ["secret"]);
         assert!(effects.iter().any(|effect| matches!(effect, Effect::Quit)));
         assert!(!controller.main.visible);
+    }
+
+    #[test]
+    fn a_start_at_login_that_could_not_be_changed_is_said_and_the_switch_goes_back() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.settings_dir = fixture.cache.path().to_owned();
+        fixture.controller.set_autostart(true);
+        fixture.controller.autostart_failed();
+        assert!(!fixture.controller.settings.autostart);
+        assert!(!settings::load(fixture.cache.path()).autostart);
+        assert!(updates(&fixture.controller.take_effects()).iter().any(|update| update.starts_with("error The start at login")));
     }
 
     #[test]
@@ -4339,13 +4545,13 @@ mod tests {
         let controller = &mut fixture.controller;
         target(controller, "window-id");
         controller.remember_search("github".into());
-        controller.target_changed("window-id".into(), "New caption".into(), "browser".into(), "browser.desktop".into(), true);
+        controller.target_changed("window-id".into(), "New caption".into(), "browser".into(), "browser.desktop".into(), "window".into());
         assert_eq!(controller.last_search, "github");
         assert_eq!(updates(&controller.take_effects()), ["context New caption browser browser.desktop"]);
-        controller.target_changed("overlay".into(), "Tessera".into(), "Tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
+        controller.target_changed("overlay".into(), "Tessera".into(), "Tessera".into(), "dev.panzer.tessera.Desktop".into(), "quick".into());
         assert_eq!((controller.current_target.lock().unwrap().as_str(), controller.target.as_str(), controller.last_search.as_str()), ("overlay", "window-id", "github"));
         assert!(updates(&controller.take_effects()).is_empty(), "our own window or a dialog is never the context");
-        controller.target_changed("other-window".into(), "Other".into(), "editor".into(), "editor.desktop".into(), true);
+        controller.target_changed("other-window".into(), "Other".into(), "editor".into(), "editor.desktop".into(), "window".into());
         assert_eq!((controller.current_target.lock().unwrap().as_str(), controller.last_search.as_str()), ("other-window", ""));
         assert_eq!(updates(&controller.take_effects()), ["context Other editor editor.desktop"]);
     }
@@ -4420,27 +4626,20 @@ mod tests {
     }
 
     #[test]
-    fn a_changed_or_lost_target_fails_closed_without_clipboard_fallback() {
+    fn keys_are_bound_to_the_window_the_overlay_was_opened_from_and_never_go_without_one() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
         controller.follows_windows = true;
         controller.value_generation = 1;
+        controller.type_value(1, String::new(), secret("secret"), 0.0);
+        let effects = controller.take_effects();
+        assert!(copies(&effects).is_empty() && typed(&effects).is_empty());
+        assert!(updates(&effects).last().unwrap().starts_with("typing failed false false Target window is unknown."));
         target(controller, "new-window");
         controller.type_value(1, "old-window".into(), secret("secret"), 0.0);
         let effects = controller.take_effects();
-        assert!(copies(&effects).is_empty() && typed(&effects).is_empty());
-        assert!(updates(&effects).last().unwrap().starts_with("typing failed false false Window changed."));
-        target(controller, "");
-        for expected in ["old-window", ""] {
-            controller.type_value(1, expected.into(), secret("secret"), 0.0);
-            let effects = controller.take_effects();
-            assert!(copies(&effects).is_empty() && typed(&effects).is_empty(), "{expected:?}");
-        }
-        target(controller, "old-window");
-        controller.type_value(1, "old-window".into(), secret("secret"), 0.0);
-        let effects = controller.take_effects();
-        assert_eq!(typed(&effects), ["secret"]);
         assert!(copies(&effects).is_empty());
+        assert!(effects.iter().any(|effect| matches!(effect, Effect::Type { expected, .. } if expected == "old-window")), "the keys wait for their own window");
     }
 
     #[test]
@@ -4645,11 +4844,10 @@ mod tests {
         let busy_line = |id: &str| format!("activity failed {id} {}", busy());
 
         fixture.controller.reading_value = true;
-        fixture.controller.load_activity();
         fixture.controller.undo_preview(id.clone());
         fixture.controller.undo_import(id.clone());
         let shown = updates(&fixture.settle());
-        assert_eq!(shown, [busy_line(""), busy_line(&id), busy_line(&id)]);
+        assert_eq!(shown, [busy_line(&id), busy_line(&id)]);
         fixture.controller.reading_value = false;
 
         fixture.controller.undo_preview(id.clone());
@@ -4690,6 +4888,20 @@ mod tests {
         let shown = updates(&fixture.settle());
         assert!(!shown.iter().any(|line| line.starts_with("error")), "{shown:?}");
         assert!(!fixture.controller.client.listen().unwrap().enabled, "the stop sent while the start was running is not dropped");
+    }
+
+    #[test]
+    fn a_vault_left_open_too_long_is_not_kept_open_by_the_first_touch() {
+        for touch in [Controller::touch as fn(&mut Controller), Controller::show_unlock] {
+            let mut fixture = Fixture::unlocked();
+            fixture.controller.settings.lock_after = 15;
+            fixture.controller.touch();
+            fixture.clock.pass(Duration::from_secs(8 * 60 * 60));
+            touch(&mut fixture.controller);
+            let events = updates(&fixture.settle());
+            assert!(events.contains(&"clear secrets".to_owned()), "{events:?}");
+            assert!(!fixture.controller.client.unlocked());
+        }
     }
 
     #[test]
@@ -4833,8 +5045,8 @@ mod tests {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
         controller.follows_windows = true;
-        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), true);
-        controller.target_changed("main".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
+        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), "window".into());
+        controller.target_changed("main".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), "own".into());
         controller.take_effects();
         controller.show();
         let effects = controller.take_effects();
@@ -4847,43 +5059,44 @@ mod tests {
         assert_eq!(updates(&effects).last().unwrap(), "typing failed true true Target window is unknown. Auto-Type stopped; nothing was copied.");
 
         controller.window.visible = true;
-        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), true);
-        controller.target_changed("overlay".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
+        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), "window".into());
+        controller.target_changed("overlay".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), "quick".into());
         controller.show_unlock();
         assert_eq!(controller.target, "browser", "a shortcut pressed while the overlay is open keeps the target");
     }
 
-    fn returned(effects: &[Effect]) -> Vec<String> {
-        effects
-            .iter()
-            .filter_map(|effect| if let Effect::HoldFocus { window, typing } = effect { Some(format!("{window} {}", if *typing { "while typing" } else { "after closing" })) } else { None })
-            .collect()
+    #[test]
+    fn a_pointer_on_the_desktop_a_panel_or_between_windows_never_makes_the_overlay_forget_the_window() {
+        for kind in ["none", "desktop", "panel", "other", "permission", "quick"] {
+            let mut fixture = Fixture::offline();
+            let controller = &mut fixture.controller;
+            controller.follows_windows = true;
+            target(controller, "browser");
+            controller.target_changed(String::new(), String::new(), String::new(), String::new(), kind.into());
+            controller.show();
+            assert_eq!(controller.target, "browser", "{kind}");
+        }
     }
 
     #[test]
-    fn closing_the_quick_window_gives_the_focus_back_to_the_window_it_was_opened_from() {
+    fn the_window_is_held_for_typing_only_and_from_before_the_overlay_closes() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
         controller.follows_windows = true;
         target(controller, "browser");
-        for (action, held) in [("type", "browser while typing"), ("copy", "browser after closing")] {
+        for (action, held) in [("type", vec!["browser"]), ("copy", vec![])] {
             controller.window = Window { visible: true, active: true, status: String::new() };
             let token = pending(controller);
             controller.value_fetched(token, "/Work/GitHub", "password", secret("secret"), action, 0.0);
-            assert_eq!(returned(&controller.take_effects()), [held], "{action}: the login window keeps the focus, not the window under the pointer");
+            let effects = controller.take_effects();
+            let holds: Vec<&str> = effects.iter().filter_map(|effect| if let Effect::HoldFocus(window) = effect { Some(window.as_str()) } else { None }).collect();
+            assert_eq!(holds, held, "{action}");
+            let hold = effects.iter().position(|effect| matches!(effect, Effect::HoldFocus(_)));
+            let hide = effects.iter().position(|effect| matches!(effect, Effect::Ui(Update::Hide)));
+            assert!(hold.is_none_or(|hold| hide.is_some_and(|hide| hold < hide)), "the desktop asks as soon as the overlay is gone");
         }
         controller.typing_done(Ok(()));
         assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::ReleaseFocus)), "the hold ends with the typing");
-        controller.window = Window { visible: true, active: true, status: String::new() };
-        controller.close();
-        assert_eq!(returned(&controller.take_effects()), ["browser after closing"], "Escape returns to the window too");
-        controller.window = Window { visible: true, active: false, status: String::new() };
-        controller.close();
-        assert!(returned(&controller.take_effects()).is_empty(), "a window the user went to keeps the focus");
-        controller.follows_windows = false;
-        controller.window = Window { visible: true, active: true, status: String::new() };
-        controller.close();
-        assert!(returned(&controller.take_effects()).is_empty(), "without window tracking there is no window to return to");
     }
 
     #[test]
@@ -4892,21 +5105,13 @@ mod tests {
         let controller = &mut fixture.controller;
         controller.window.visible = true;
         controller.follows_windows = true;
-        controller.target_changed("login".into(), " Sign in - Acme ".into(), "browser".into(), "browser.desktop".into(), true);
+        controller.target_changed("login".into(), " Sign in - Acme ".into(), "browser".into(), "browser.desktop".into(), "window".into());
         let token = pending(controller);
         controller.value_fetched(token, "/Work/Acme", "password", secret("secret"), "type", 0.0);
         let effects = controller.take_effects();
-        controller.target_changed("editor".into(), "Notes".into(), "editor".into(), "editor.desktop".into(), true);
+        controller.target_changed("editor".into(), "Notes".into(), "editor".into(), "editor.desktop".into(), "window".into());
         controller.take_effects();
         for reply in later(effects) {
-            reply(controller);
-        }
-        assert_eq!(updates(&controller.take_effects()).last().unwrap(), "typing failed true true “Sign in - Acme” is no longer the active window. Auto-Type stopped; nothing was copied.");
-
-        controller.target_changed("login".into(), "Sign in - Acme".into(), "browser".into(), "browser.desktop".into(), true);
-        let token = pending(controller);
-        controller.value_fetched(token, "/Work/Acme", "password", secret("secret"), "type", 0.0);
-        for reply in later(controller.take_effects()) {
             reply(controller);
         }
         assert_eq!(typed(&controller.take_effects()), ["secret"]);
@@ -4930,9 +5135,10 @@ mod tests {
             reply(controller);
         }
         let effects = controller.take_effects();
-        assert!(typed(&effects).is_empty());
-        assert!(!controller.typing_active, "a refusal before typing frees the overlay");
-        assert_eq!(updates(&effects), ["loading false", "typing failed true true Window changed. Auto-Type stopped; nothing was copied."]);
+        assert!(effects.iter().any(|effect| matches!(effect, Effect::Type { expected, .. } if expected == "browser")), "a window that comes forward meanwhile does not become the target");
+        controller.typing_done(Err(crate::platform::TypeFailure::window_changed()));
+        assert!(!controller.typing_active, "a refusal frees the overlay");
+        assert!(updates(&controller.take_effects()).iter().any(|update| update.starts_with("typing failed true true")));
 
         let token = pending(controller);
         controller.value_fetched(token, "/Work/GitHub", "totp", secret("123456"), "type", fixture.clock.wall() + 30.0);
@@ -5321,6 +5527,39 @@ mod tests {
         fixture.controller.note_editor("main".into(), false, String::new());
         let shown = updates(&fixture.controller.take_effects());
         assert!(shown.iter().all(|update| !update.starts_with("totp offer")), "{shown:?}");
+    }
+
+    #[test]
+    fn codes_scanned_in_both_windows_are_kept_apart_and_both_survive_a_lock() {
+        let mut fixture = Fixture::unlocked();
+        let uri = |name: &str, secret: &str| format!("otpauth://totp/{name}:user?secret={secret}&issuer={name}");
+        fixture.controller.note_editor("main".into(), true, String::new());
+        fixture.controller.scanned_editor_totp("main".into(), String::new(), "Mail".into(), String::new(), uri("Mail", "JBSWY3DPEHPK3PXP"));
+        fixture.settle();
+        fixture.controller.note_editor("quick".into(), true, "/bank".into());
+        fixture.controller.scanned_editor_totp("quick".into(), "/bank".into(), "Bank".into(), uri("Bank", "KRSXG5DSMRVXIZLT"), uri("Bank", "GEZDGNBVGY3TQOJQ"));
+        fixture.settle();
+        fixture.controller.discard_editor_totp("quick".into(), "/bank".into());
+        fixture.controller.lock();
+        fixture.settle();
+        fixture.controller.unlock(secret(crate::testing::MASTER));
+        let shown = updates(&fixture.settle());
+        let offers: Vec<&String> = shown.iter().filter(|update| update.starts_with("totp offer ")).collect();
+        assert_eq!(offers.len(), 1, "{shown:?}");
+        assert!(offers[0].contains("JBSWY3DPEHPK3PXP"), "the code of the main editor is still there: {offers:?}");
+    }
+
+    #[test]
+    fn several_scanned_codes_are_offered_one_after_the_other() {
+        let mut fixture = Fixture::unlocked();
+        for (name, secret) in [("Mail", "JBSWY3DPEHPK3PXP"), ("Bank", "KRSXG5DSMRVXIZLT")] {
+            fixture.controller.import_totp(&format!("otpauth://totp/{name}:user?secret={secret}&issuer={name}"));
+        }
+        let first = updates(&fixture.settle());
+        assert_eq!(first.iter().filter(|update| update.starts_with("totp offer ")).count(), 1, "{first:?}");
+        fixture.controller.reject_totp_offer();
+        let second = updates(&fixture.settle());
+        assert!(second.iter().any(|update| update.starts_with("totp offer ") && update.contains("KRSXG5DSMRVXIZLT")), "{second:?}");
     }
 
     #[test]
@@ -6243,6 +6482,36 @@ mod tests {
     }
 
     #[test]
+    fn a_website_that_does_not_open_is_said_and_the_window_stays() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.open_url("https://example.com".into());
+        assert_eq!(updates(&fixture.controller.take_effects()), Vec::<String>::new(), "nothing closes before the browser answers");
+        fixture.controller.url_opened(false);
+        assert_eq!(updates(&fixture.controller.take_effects()), ["error The website could not be opened. Check that a browser is installed."]);
+        fixture.controller.url_opened(true);
+        assert_eq!(updates(&fixture.controller.take_effects()), ["hide"]);
+    }
+
+    #[test]
+    fn undo_is_offered_only_with_the_message_it_belongs_to() {
+        let mut fixture = Fixture::unlocked();
+        let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Old mail", "values": {} })).unwrap();
+        fixture.controller.delete_entries(vec![path]);
+        let events = updates(&fixture.settle());
+        assert_eq!(events.iter().rfind(|update| update.starts_with("undo ")).map(String::as_str), Some("undo true"), "{events:?}");
+        fixture.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+        );
+        let events = updates(&fixture.settle());
+        let retired = events.iter().position(|update| update == "undo false").expect("the older undo is taken back");
+        let changed = events.iter().position(|update| update == "done Master password changed").unwrap();
+        assert!(retired < changed, "{events:?}");
+        assert!(fixture.controller.pending_undo.is_none());
+    }
+
+    #[test]
     fn changing_the_master_password_reports_the_finished_dialog() {
         let mut fixture = Fixture::unlocked();
         fixture.controller.change_password(
@@ -6455,17 +6724,242 @@ mod tests {
         assert!(events.iter().any(|update| update == "error The Tessera daemon is not running"), "{events:?}");
     }
 
+    fn saved(fixture: &Fixture, title: &str) -> String {
+        let reply = fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": "create", "kind": "login", "fields": [{ "name": "title", "value": title }, { "name": "password", "value": "s3cret" }] })]);
+        reply["ok"]["id"].as_str().unwrap().to_owned()
+    }
+
     #[test]
-    fn a_change_while_entries_are_loading_says_the_vault_is_busy() {
+    fn a_change_asked_for_during_a_read_is_done_after_it() {
         let mut fixture = Fixture::unlocked();
-        fixture.controller.loading_entries = true;
-        fixture.controller.change_password(
-            Zeroizing::new(crate::testing::MASTER.into()),
-            Zeroizing::new("second ordinary".into()),
-            Zeroizing::new("second ordinary".into()),
-        );
-        let events = updates(&fixture.controller.take_effects());
-        assert!(events.iter().any(|update| update.starts_with("error ")), "a busy vault reports why: {events:?}");
+        let (first, second) = (saved(&fixture, "First"), saved(&fixture, "Second"));
+        fixture.controller.load_entries(false);
+        fixture.settle();
+        fixture.controller.load_details(first.clone(), false, false, 30);
+        fixture.controller.delete_entries(vec![first]);
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"done 1 entry moved to the trash".to_owned()), "{events:?}");
+        fixture.controller.load_details(second, false, false, 30);
+        fixture.controller.undo();
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"done 1 entry restored from the trash".to_owned()), "{events:?}");
+        fixture.controller.load_entries(false);
+        fixture.controller.change_password(secret(crate::testing::MASTER), secret("second ordinary"), secret("second ordinary"));
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"change password finished".to_owned()), "{events:?}");
+    }
+
+    #[test]
+    fn everything_a_person_asks_for_during_a_read_is_answered() {
+        let mut fixture = Fixture::unlocked();
+        let xml = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml").to_str().unwrap().to_owned();
+        fixture.controller.preview_import(xml.clone(), secret(""), String::new(), 1);
+        let preview = fixture
+            .settle()
+            .into_iter()
+            .find_map(|effect| if let Effect::Ui(Update::ImportPreview(preview, _)) = effect { serde_json::to_value(preview).ok() } else { None })
+            .expect("the file is read");
+        let key = preview["rows"][0]["key"].as_str().unwrap().to_owned();
+        fixture.controller.load_entries(false);
+        fixture.controller.preview_import_row(xml.clone(), secret(""), String::new(), key.clone());
+        fixture.controller.verify_password(secret(crate::testing::MASTER));
+        fixture.controller.import_file(xml, secret(""), String::new(), "folders".into(), String::new(), 2);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("import row ") && update.contains(&key)), "{events:?}");
+        assert!(events.contains(&"password true ".to_owned()), "{events:?}");
+        assert!(events.iter().any(|update| update.starts_with("import done ") && update.ends_with(" 2")), "{events:?}");
+    }
+
+    #[test]
+    fn the_open_trash_follows_other_devices_and_empties_what_is_left() {
+        let mut fixture = Fixture::unlocked();
+        let (first, second) = (saved(&fixture, "First"), saved(&fixture, "Second"));
+        let elsewhere = |fixture: &Fixture, op: &str, id: &str| fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": op, "id": id })]);
+        fixture.controller.open_main("trash".into());
+        fixture.controller.load_entries(false);
+        fixture.controller.load_trash();
+        fixture.settle();
+        elsewhere(&fixture, "trash", &first);
+        elsewhere(&fixture, "trash", &second);
+        fixture.controller.refresh_status();
+        let effects = fixture.settle();
+        assert_eq!(screens(&effects, "trash").last().and_then(Value::as_array).map(Vec::len), Some(2));
+        elsewhere(&fixture, "purge", &first);
+        fixture.controller.empty_trash(vec![first, second]);
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"done Trash emptied".to_owned()), "{events:?}");
+        assert!(fixture.controller.client.trashed().unwrap().is_empty());
+    }
+
+    #[test]
+    fn answers_from_before_a_lock_change_nothing_after_it() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.watch_devices();
+        fixture.controller.invite(String::new());
+        fixture.controller.load_generated();
+        let asked = fixture.controller.take_effects();
+        fixture.controller.lock();
+        fixture.settle();
+        fixture.controller.unlock(secret(crate::testing::MASTER));
+        fixture.settle();
+        for effect in asked {
+            if let Effect::Work(work) = effect {
+                let replies = Mutex::new(Vec::new());
+                work(&|reply| replies.lock().unwrap().push(reply));
+                for reply in replies.into_inner().unwrap() {
+                    reply(&mut fixture.controller);
+                }
+            }
+        }
+        let effects = fixture.settle();
+        assert!(screens(&effects, "devices").is_empty() && screens(&effects, "invite").is_empty());
+        assert!(!updates(&effects).iter().any(|update| update == "generated" || update == "unlock"));
+    }
+
+    #[test]
+    fn a_repeated_save_is_done_once() {
+        let mut fixture = Fixture::unlocked();
+        let request = json!({ "originalPath": "", "kind": "login", "group": "", "title": "Once", "values": { "password": "s3cret" } });
+        fixture.controller.load_entries(false);
+        fixture.controller.save_entry(request.clone());
+        fixture.controller.save_entry(request.clone());
+        let events = updates(&fixture.settle());
+        assert_eq!(events.iter().filter(|update| update.starts_with("saved ")).count(), 1, "{events:?}");
+        assert!(!events.iter().any(|update| update.starts_with("duplicate ")), "{events:?}");
+        fixture.controller.save_entry(json!({ "originalPath": "", "kind": "login", "group": "", "title": "Twice", "values": { "password": "s3cret" } }));
+        fixture.controller.save_entry(json!({ "originalPath": "", "kind": "login", "group": "", "title": "Twice", "values": { "password": "s3cret" } }));
+        let events = updates(&fixture.settle());
+        assert!(!events.iter().any(|update| update.starts_with("duplicate ")), "{events:?}");
+    }
+
+    #[test]
+    fn nothing_is_left_to_undo_or_to_do_after_the_vault_locks() {
+        let mut fixture = Fixture::unlocked();
+        let path = saved(&fixture, "Mail");
+        fixture.controller.delete_entries(vec![path.clone()]);
+        fixture.settle();
+        assert!(fixture.controller.pending_undo.is_some());
+        fixture.controller.load_entries(false);
+        fixture.controller.empty_trash(vec![path]);
+        fixture.controller.lock();
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"undo false".to_owned()), "{events:?}");
+        assert!(fixture.controller.pending_undo.is_none());
+        fixture.controller.unlock(secret(crate::testing::MASTER));
+        fixture.settle();
+        assert_eq!(fixture.controller.client.trashed().unwrap().len(), 1, "a change that did not start before the lock is given up");
+    }
+
+    #[test]
+    fn a_daemon_that_stopped_locks_the_window_and_is_said() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.refresh_status();
+        fixture.settle();
+        assert!(!fixture.controller.unreachable);
+        fixture._daemon.as_mut().unwrap().kill();
+        fixture.controller.refresh_status();
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"clear secrets".to_owned()), "{events:?}");
+        assert!(fixture.controller.unreachable && fixture.controller.status.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_vault_folder_that_cannot_be_written_is_not_called_a_missing_service() {
+        use std::os::unix::fs::PermissionsExt;
+        let mut fixture = Fixture::unlocked();
+        let state = fixture._daemon.as_ref().unwrap().state();
+        let files: Vec<_> = std::fs::read_dir(&state).unwrap().map(|file| file.unwrap().path()).filter(|path| path.is_file()).collect();
+        let allow = |file: u32, folder: u32| {
+            for path in &files {
+                std::fs::set_permissions(path, std::fs::Permissions::from_mode(file)).unwrap();
+            }
+            std::fs::set_permissions(&state, std::fs::Permissions::from_mode(folder)).unwrap();
+        };
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        allow(0o400, 0o500);
+        fixture.controller.refresh_status();
+        fixture.settle();
+        let (unreachable, trouble) = (fixture.controller.unreachable, fixture.controller.vault_trouble.clone());
+        allow(0o600, 0o700);
+        assert!(unreachable && trouble.contains("could not be read or written"), "{unreachable} {trouble}");
+        fixture.controller.refresh_status();
+        fixture.settle();
+        assert!(!fixture.controller.unreachable && fixture.controller.vault_trouble.is_empty());
+    }
+
+    #[test]
+    fn a_failed_refresh_keeps_the_vault_open() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.load_entries(false);
+        fixture.settle();
+        fixture.controller.load_entries(true);
+        fixture.controller.take_effects();
+        let token = fixture.controller.session_generation;
+        fixture.controller.entries_answered(token, Err(Failure::from("the database is busy")));
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"error the database is busy".to_owned()), "{events:?}");
+        assert!(!events.contains(&"unlock".to_owned()), "{events:?}");
+        assert!(fixture.controller.client.unlocked());
+        assert!(!fixture.controller.refreshing);
+    }
+
+    #[test]
+    fn hidden_entries_are_known_as_hidden_before_the_list_shows() {
+        let mut fixture = hidden_fixture();
+        fixture.controller.lock();
+        fixture.settle();
+        assert!(!fixture.controller.hidden_space());
+        fixture.controller.unlock(secret(HIDDEN));
+        let unlocking = fixture.controller.take_effects();
+        for effect in unlocking {
+            if let Effect::Work(work) = effect {
+                let replies = Mutex::new(Vec::new());
+                work(&|reply| replies.lock().unwrap().push(reply));
+                for reply in replies.into_inner().unwrap() {
+                    reply(&mut fixture.controller);
+                }
+            }
+        }
+        assert!(fixture.controller.hidden_space(), "website icons of a hidden space are never asked for, whichever answer comes first");
+    }
+
+    #[test]
+    fn a_sync_that_reached_nobody_does_not_claim_success() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.refresh_status();
+        fixture.settle();
+        fixture.controller.sync_now();
+        let events = updates(&fixture.settle());
+        assert!(!events.iter().any(|update| update.contains("Synced")), "{events:?}");
+        assert!(events.iter().any(|update| update.starts_with("status ")), "{events:?}");
+        assert_eq!(fixture.controller.status.as_ref().unwrap().last_sync, fixture.controller.client.status().unwrap().last_sync);
+    }
+
+    #[test]
+    fn an_edit_of_an_entry_changed_elsewhere_is_loaded_again_instead_of_lost() {
+        let mut fixture = Fixture::unlocked();
+        let path = saved(&fixture, "Mail");
+        let snapshot = fixture.controller.client.editable(&path).unwrap().snapshot;
+        fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": "update", "id": path, "fields": [{ "name": "notes", "value": "changed elsewhere" }] })]);
+        fixture.controller.save_entry_from("main".into(), json!({ "originalPath": path, "kind": "login", "group": "", "title": "Mail", "snapshot": snapshot, "values": { "password": "mine" } }));
+        let effects = fixture.settle();
+        assert_eq!(screens(&effects, "editorConflict"), [json!({ "editor": "main", "path": path })]);
+        assert!(updates(&effects).iter().any(|update| update.starts_with("error ")));
+        assert!(!fixture.controller.reading_value);
+    }
+
+    #[test]
+    fn pages_asked_for_while_the_entries_load_are_answered_after_them() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.load_entries(false);
+        fixture.controller.load_listen();
+        fixture.controller.load_activity();
+        let effects = fixture.settle();
+        assert_eq!(screens(&effects, "listen").len(), 1);
+        let events = updates(&effects);
+        assert!(events.iter().any(|update| update.starts_with("activity ") && !update.starts_with("activity failed")), "{events:?}");
     }
 
     #[test]

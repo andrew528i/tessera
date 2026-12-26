@@ -11,6 +11,7 @@ ColumnLayout {
     property var fields: []
     property var attachments: []
     property string totpCode: ""
+    property string awaitedCode: ""
     property int totpPeriod: 30
     property double now: Date.now() / 1000
     readonly property int remaining: !!entry.hasTotp && expiresAt > 0 ? Math.max(0, Math.ceil(expiresAt - now)) : 0
@@ -19,6 +20,7 @@ ColumnLayout {
     property double expiresAt: 0
     property bool rolloverRequested: false
     property bool loading: false
+    property bool holdsHeight: false
     property bool ready: false
     property bool fieldsLoaded: false
     property int maxFieldsHeight: 360
@@ -99,8 +101,12 @@ ColumnLayout {
             showCardPage(1)
         }
     }
-    onVisibleChanged: if (!visible) shareNetworkDialog.close()
-    onFieldsLoadedChanged: if (!fieldsLoaded) shareNetworkDialog.close()
+    onVisibleChanged: if (!visible) {
+        shareNetworkDialog.close()
+        awaitedCode = ""
+    }
+    onTotpShownChanged: Qt.callLater(copyAwaitedCode)
+    onFieldsLoadedChanged: if (!fieldsLoaded) conceal()
 
     Connections {
         target: details.Window.window
@@ -112,7 +118,13 @@ ColumnLayout {
         }
     }
 
+    readonly property string entryPath: entry.path || ""
     onEntryChanged: {
+        rolloverRequested = false
+        now = Date.now() / 1000
+    }
+    onEntryPathChanged: conceal()
+    function conceal() {
         cardPages.sideways = 0
         cardPages.instant = true
         cardPages.currentIndex = 0
@@ -125,8 +137,6 @@ ColumnLayout {
         bankCard.backShown = false
         markdownNote.shown = false
         shareNetworkDialog.close()
-        rolloverRequested = false
-        now = Date.now() / 1000
     }
     onExpiresAtChanged: {
         rolloverRequested = false
@@ -226,9 +236,20 @@ ColumnLayout {
         copyRequested(value, message, validUntil, sensitive)
     }
 
+    function copyAwaitedCode() {
+        const path = awaitedCode
+        if (totpShown && path) {
+            awaitedCode = ""
+            if (path === entry.path) {
+                copyAndMark("totp", copyTotp)
+            }
+        }
+    }
+
     function copyTotp() {
         updateRemaining()
         if (loading || !totpCode || (expiresAt > 0 && Date.now() / 1000 >= expiresAt)) {
+            awaitedCode = entry.path || ""
             return false
         }
         copyValue(totpCode, qsTr("Code copied. The clipboard clears in %n seconds.", "", details.clipboardSeconds), expiresAt, true)
@@ -546,8 +567,9 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: row.valueText
                     textFormat: Text.PlainText
-                    wrapMode: row.modelData.multiline ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
-                    elide: row.modelData.multiline ? Text.ElideNone : Text.ElideRight
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    maximumLineCount: row.modelData.multiline || row.modelData.secret ? 1000000 : 4
+                    elide: row.modelData.multiline || row.modelData.secret ? Text.ElideNone : Text.ElideRight
                     color: theme.windowText
                     font.family: row.modelData.secret || row.modelData.name.startsWith("ssh.") ? "monospace" : Qt.application.font.family
                     font.pixelSize: details.embedded ? theme.fontBody : theme.fontSmall
@@ -631,9 +653,11 @@ ColumnLayout {
                 objectName: "detailsTitle"
                 Layout.fillWidth: true
                 text: details.entry.title || qsTr("Untitled")
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                maximumLineCount: details.embedded ? 8 : 1
                 elide: Text.ElideRight
                 color: theme.windowText
-                font.pixelSize: details.embedded ? theme.fontHeadline : theme.fontTitle
+                font.pixelSize: details.embedded && details.width >= 320 ? theme.fontHeadline : theme.fontTitle
                 font.weight: Font.DemiBold
             }
             Label {
@@ -844,11 +868,13 @@ ColumnLayout {
         }
     }
 
+    ScrollRoom { id: fieldsRoom; flick: fieldsFlick }
+
     Flickable {
         id: fieldsFlick
         objectName: "detailsBody"
         Layout.fillWidth: true
-        Layout.fillHeight: details.embedded
+        Layout.fillHeight: details.embedded || details.holdsHeight
         Layout.preferredHeight: details.embedded ? -1 : Math.min(body.implicitHeight, details.maxFieldsHeight)
         contentHeight: body.implicitHeight
         interactive: contentHeight > height
@@ -860,7 +886,7 @@ ColumnLayout {
 
         ColumnLayout {
             id: body
-            width: fieldsFlick.width - (fieldsFlick.interactive ? theme.spaceXl : 0)
+            width: fieldsFlick.width - fieldsRoom.space
             spacing: theme.spaceXxl
 
             Label {
@@ -972,7 +998,6 @@ ColumnLayout {
                             id: totpCopyAction
                             objectName: "detailsTotpCopyButton"
                             iconName: "copy"
-                            enabled: details.totpShown
                             confirmed: details.copiedKey === (details.entry.path || "") + "\n" + "totp"
                             onClicked: details.copyAndMark("totp", () => details.copyTotp())
                             hint: totpCopyAction.confirmed ? qsTr("%1 copied").arg(qsTr("One-time code")) : qsTr("Copy %1").arg(qsTr("One-time code"))

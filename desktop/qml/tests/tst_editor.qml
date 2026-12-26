@@ -197,7 +197,7 @@ OverlayTestCase {
         const password = child("entryPasswordField")
         const url = child("entryUrlField")
         const group = child("entryGroupField")
-        title.forceActiveFocus()
+        tryVerify(() => title.activeFocus, 3000, "a new entry starts in its title")
         verify(title.activeFocus)
 
         for (const expected of [group, username, password, url]) {
@@ -244,7 +244,7 @@ OverlayTestCase {
         settle()
         const second = child("entryUrlField1")
         verify(second !== null, "a second website row appears")
-        second.forceActiveFocus()
+        verify(second.activeFocus, "typing goes on in the new row, not in the title")
         for (const character of "b.example.com") {
             keyClick(character)
         }
@@ -326,7 +326,7 @@ OverlayTestCase {
         click(child("addEntryButton"))
         const title = child("entryTitleField")
         title.text = "Preserve me"
-        title.forceActiveFocus()
+        tryVerify(() => title.activeFocus, 3000, "a new entry starts in its title")
         keyClick(Qt.Key_Escape)
         compare(root.view, "list")
         verify(root.editorDraftAvailable)
@@ -749,6 +749,7 @@ OverlayTestCase {
         settle()
         click(child("entryCustomAdd"))
         settle()
+        verify(child("entryCustomNewName").activeFocus, "the next field starts with its name")
         compare(child("entryForm").customFields.length, 1)
         click(child("entryCustomHidden:0"))
         settle()
@@ -781,6 +782,72 @@ OverlayTestCase {
         settle()
         compare(savedEntries[savedEntries.length - 1]["values"], { "custom.Note": "" })
         compare(savedEntries[savedEntries.length - 1]["values"]["custom.Pin"], undefined)
+    }
+
+    function test_a_change_made_elsewhere_leaves_the_editor_open() {
+        open("")
+        root.startAdd()
+        settle()
+        child("entryTitleField").text = "Heron Books"
+        root.mutationFinished("Moved to the trash")
+        settle()
+        compare(root.view, "editor")
+        compare(child("entryTitleField").text, "Heron Books")
+        child("entryForm").submit()
+        root.mutationFinished("Entry saved")
+        compare(root.view, "list", "its own save closes it")
+    }
+
+    function test_a_custom_field_is_never_lost_silently() {
+        root.startAdd()
+        const form = child("entryForm")
+        child("entryTitleField").text = "Bank"
+        verify(!form.customProblem)
+        child("entryCustomNewValue").text = "1234 5678"
+        verify(!form.canSave, "a value without a name would be thrown away")
+        verify(child("entrySaveHint").text.length > 0)
+        child("entryCustomNewName").text = "Codes"
+        verify(form.canSave)
+        form.submit()
+        compare(savedEntries[0]["values"]["custom.Codes"], "1234 5678", "a field that was typed but not added is saved too")
+        root.mutationFinished("Entry saved")
+        settle()
+
+        root.startEdit(entries[0])
+        root.setEditorValues(entries[0].path, { "username": "octocat", "custom.Note": "one", "custom.Pin": "two" }, "snapshot", [])
+        settle()
+        verify(!form.changed())
+        child("entryCustomNewName").text = "Pin"
+        verify(form.changed(), "leaving asks about a field that was typed but not added")
+        verify(!form.canSave, "two fields of one name cannot both be kept")
+        child("entryCustomNewName").text = ""
+        child("entryCustomName:1").text = "Note"
+        verify(!form.canSave)
+        child("entryCustomName:1").text = ""
+        verify(!form.canSave, "a value whose name was removed is not dropped")
+        child("entryCustomName:1").text = "Code"
+        verify(form.canSave)
+        child("entryCustomNewName").text = "Left"
+        child("entryCustomNewValue").text = "behind"
+        root.discardEditor()
+        root.startAdd()
+        compare(child("entryCustomNewName").text, "", "the next entry starts empty")
+        compare(child("entryCustomNewValue").text, "")
+    }
+
+    function test_the_keyboard_reaches_custom_fields_and_save() {
+        root.startAdd()
+        child("entryTitleField").text = "Bank"
+        child("entryTotpField").forceActiveFocus()
+        for (const name of ["entryCustomNewName", "entryCustomNewValue", "saveEntryButton"]) {
+            keyClick(Qt.Key_Tab)
+            tryVerify(() => child(name).activeFocus, 5000, name)
+        }
+        child("entryCustomNewValue").forceActiveFocus()
+        child("entryCustomNewName").text = "Codes"
+        keyClick(Qt.Key_Return, Qt.ControlModifier)
+        settle()
+        compare(savedEntries.length, 1)
     }
 
     function test_a_half_loaded_editor_cannot_save() {
@@ -865,7 +932,7 @@ OverlayTestCase {
         root.startAdd()
         settle()
         const form = child("entryForm")
-        child("entryTitleField").forceActiveFocus()
+        tryVerify(() => child("entryTitleField").activeFocus, 3000, "a new entry starts in its title")
         let reached = false
         for (let step = 0; step < 20 && !reached; ++step) {
             keyClick(Qt.Key_Tab)

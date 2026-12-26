@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in</title></head>
+<body>
+  <h1>Example account</h1>
+  <iframe id="inner" title="Sign in" width="520" height="300"></iframe>
+  <script>
+    addEventListener("message", (event) => { window.told = event.data; });
+    document.getElementById("inner").src = location.search.slice(1);
+  </script>
+</body>
+</html>

@@ -178,6 +178,8 @@ pub enum Request {
     PageSaveCheck { token: Secret, origin: String, save: PageSaveInput },
     PageSave { token: Secret, origin: String, save: PageSaveInput, #[serde(default)] update: Option<Id>, #[serde(default)] as_new: bool },
     PageUnsave { token: Secret, id: Id },
+    PageRested { token: Secret, visit: bool },
+    PageKeepGenerated { token: Secret, origin: String, password: Secret },
     PageEditable { token: Secret, id: Id },
     PageEdit { token: Secret, id: Id, changes: Vec<PageFieldChange> },
     BrowserPair { name: String, token: Secret },

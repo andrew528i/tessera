@@ -25,8 +25,13 @@ pub fn places() -> Vec<Place> {
             engine: *engine,
             profiles: vec![support.join(profiles)],
             program: folders.iter().map(|folder| folder.join(bundle)).find(|app| app.is_dir()),
+            apart: None,
         })
         .collect()
+}
+
+pub fn connect() {
+    super::browsers::connect();
 }
 
 pub fn shipped() -> Option<PathBuf> {

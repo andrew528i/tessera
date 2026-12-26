@@ -37,6 +37,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
       ../docs/logo.svg
       ../extension/browser
       ../extension/signed
+      ../extension/host/chromium.json
+      ../extension/host/firefox.json
       ../extension/tests/signed.py
       ./.
     ]) (lib.fileset.unions [
@@ -77,6 +79,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     dbus
   ];
   dontUseCmakeConfigure = true;
+  qtWrapperArgs = [ "--suffix PATH : ${lib.makeBinPath [ tessera ]}" ];
 
   preBuild = ''
     export QMAKE=${qt}/bin/qmake
@@ -96,7 +99,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     desktop_bin=$(find . -type f -path '*/release/tessera-desktop' -perm -u+x | head -n 1)
     test -n "$desktop_bin"
     python3 desktop/translations/check.py
-    python3 extension/tests/signed.py
+    python3 extension/tests/signed.py --release
     python3 desktop/tests/smoke.py "$desktop_bin"
     python3 desktop/tests/twice.py "$desktop_bin"
     QV4_GC_TIMELIMIT=0 QML_XHR_ALLOW_FILE_READ=1 \

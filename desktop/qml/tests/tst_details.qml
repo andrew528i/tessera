@@ -23,10 +23,19 @@ OverlayTestCase {
         root.copyDetailsTotp()
         compare(detailRequests[detailRequests.length - 1], ["/Work/GitHub", true, true])
         compare(item("detailsTotpCode").text, "··· ···", "an expired code is never shown")
-        verify(!item("detailsTotpCopyButton").enabled)
         compare(copiedValues, [])
         root.setDetailsTotp("/Work/GitHub", "654321", now() + 30)
         compare(details.totpCode, "654321")
+        wait(0)
+        compare(copiedValues.map(copied => copied[0]), ["654321"], "a code asked for between two codes is copied as soon as it is there")
+        details.expiresAt = now() - 1
+        details.updateRemaining()
+        click(item("detailsTotpCopyButton"))
+        compare(copiedValues.length, 1)
+        root.setDetailsTotp("/Work/GitHub", "111222", now() + 30)
+        root.setDetailsTotp("/Work/GitHub", "111222", now() + 30)
+        wait(0)
+        compare(copiedValues.map(copied => copied[0]), ["654321", "111222"], "also with the button, and only once")
         compare(detailsText("password"), "secret")
         root.clearDetailsSecrets()
         compare(details.fields, [])
@@ -119,10 +128,14 @@ OverlayTestCase {
         verify(item("detailsCardView").Accessible.checkable, "the view tabs are toggles")
         verify(!item("detailsCardTurn").Accessible.checkable, "an action pill is not a toggle")
         const details = child("entryDetails")
+        card.numberShown = true
         details.entry = Object.assign({}, details.entry)
-        wait(0)
         settle()
-        verify(!card.back && !card.numberShown && !card.backShown, "a refreshed entry hides the revealed card again")
+        verify(card.numberShown && !details.cardView, "a refresh of the list leaves the open entry as it is")
+        details.fieldsLoaded = false
+        details.fieldsLoaded = true
+        settle()
+        verify(!card.back && !card.numberShown && !card.backShown, "an entry that is opened again hides the revealed card")
     }
 
     function test_a_billing_address_is_its_own_section_in_both_card_views() {

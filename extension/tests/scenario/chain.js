@@ -600,7 +600,7 @@ class Chain {
         this.past(id, before);
         this.wrote = this.world.now;
       }
-      if (after.username !== before.username && (before.username || !this.submissions.some((sent) => sent.username === after.username))) {
+      if (after.username !== before.username && (before.username || !this.typed.has(after.username) && !this.submissions.some((sent) => sent.username === after.username))) {
         this.breach("renamed", `the username of "${before.title}" changed from ${before.username} to ${after.username}`);
       }
       if (after.title !== before.title || after.totp !== before.totp) {

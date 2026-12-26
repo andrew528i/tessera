@@ -365,7 +365,7 @@
     "message": "Ta przeglądarka nie jest połączona"
   },
   "unpairedBody": {
-    "message": "Otwórz Tessera przyciskiem na pasku narzędzi, aby ją połączyć."
+    "message": "Połącz ją, a Twoje loginy pojawią się tutaj."
   },
   "outdatedTitle": {
     "message": "Tessera wymaga aktualizacji"
@@ -446,6 +446,77 @@
   },
   "connectedBody": {
     "message": "Kliknij pole logowania na dowolnej stronie, a Tessera zaproponuje Twoje dane logowania. Możesz zamknąć tę stronę."
+  },
+  "aloneTitle": {
+    "message": "Jeszcze jeden krok"
+  },
+  "aloneBody": {
+    "message": "$VALUE$ też proponuje zapisywanie haseł, a jego podpowiedzi zasłaniają podpowiedzi Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneYes": {
+    "message": "Używaj tylko Tessera"
+  },
+  "aloneDone": {
+    "message": "$VALUE$ nie proponuje już zapisywania haseł. Zapisane hasła tam zostają, a Tessera może je zaimportować.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBlocked": {
+    "message": "Zapisywaniem haseł w $VALUE$ zarządza Twoja organizacja lub inne rozszerzenie, więc nadal będzie to proponować.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneRow": {
+    "message": "Podpowiedzi $VALUE$ zasłaniają podpowiedzi Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneGo": {
+    "message": "Zmień to"
+  },
+  "connect": {
+    "message": "Połącz"
+  },
+  "aloneAsks": {
+    "message": "$VALUE$ zapyta potem o ustawienia prywatności. Chodzi tylko o to, co $VALUE$ proponuje zapisać, Tessera nie zmienia nic innego.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBodyCards": {
+    "message": "$VALUE$ też proponuje zapisywanie haseł i kart, a jego podpowiedzi zasłaniają podpowiedzi Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneDoneCards": {
+    "message": "$VALUE$ nie proponuje już zapisywania haseł ani zapisywania i wypełniania kart. Zapisane dane tam zostają, a Tessera może zaimportować hasła.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveLost": {
+    "message": "Nie zapisano. Rozszerzenie zostało właśnie uruchomione ponownie, zaloguj się jeszcze raz."
   },
   "saveLogin": {
     "message": "Zapisz"

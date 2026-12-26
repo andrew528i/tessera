@@ -39,7 +39,7 @@ FocusScope {
             return pairedText(browser)
         }
         if (browser.state === "installed") {
-            return browser.program === asked ? qsTr("Added, waiting for you to allow it.") : qsTr("The extension is there. Open it from the browser’s toolbar to connect it.")
+            return browser.program === asked ? qsTr("Added, waiting for you to allow it.") : qsTr("The extension is there. Click the puzzle piece in the browser’s toolbar and open Tessera to connect.")
         }
         if (browser.program === asked) {
             return qsTr("%1 asks whether to add the extension. Confirm it there.").arg(browser.name)

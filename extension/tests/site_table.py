@@ -58,6 +58,7 @@ def main():
         entry = walk.login(f"{name} check", USER, SECRET, origin)
         b.run(GUARD)
         field = NAME if box(b, NAME) else PASSWORD
+        b.run(f"{field}?.setAttribute('data-checked', '');")
         b.click(spot["x"], spot["y"])
         view = walk.seen(lambda found: found["rows"], 6)
         if not view:
@@ -69,12 +70,12 @@ def main():
         if not view:
             return row
         menu = b.menu()
-        at = box(b, field)
+        at = box(b, "document.querySelector('[data-checked]')") or box(b, field)
         menu = b.menu() or menu
         row["place"] = "yes" if at and (0 <= menu["top"] - at["bottom"] <= 16 or 0 <= at["top"] - menu["top"] - menu["height"] <= 16) else "NO"
         walk.pick()
         time.sleep(2)
-        value = b.run(f"const node = {field}; return node ? node.value : null;")
+        value = b.run(f"const node = document.querySelector('[data-checked]') ?? {field}; return node ? node.value : null;")
         secret = b.run(f"const node = {PASSWORD}; return node ? node.value : null;")
         row["fill"] = "yes" if (value or "").replace(" ", "") in (USER, SECRET) and secret in (None, "", SECRET) and (secret or not box(b, PASSWORD)) else f"NO {value!r} {secret!r}"
         if secret == SECRET:

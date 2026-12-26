@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in</title></head>
+<body>
+  <h1>Sign in</h1>
+  <iframe id="box" src="/plain.html?box" width="700" height="200"></iframe>
+  <script>
+    document.getElementById("box").addEventListener("load", ({ target }) => {
+      target.contentDocument.body.innerHTML = "<p>Loading</p>";
+      setTimeout(() => {
+        target.contentDocument.body.innerHTML = `<form action="/welcome.html" target="_top"><label>Email <input id="username" type="text" name="username" autocomplete="username webauthn"></label> <label>Password <input id="password" type="password" name="password"></label> <button id="go">Sign in</button></form>`;
+        target.contentDocument.getElementById("username").focus();
+      }, 1500);
+    });
+  </script>
+</body>
+</html>

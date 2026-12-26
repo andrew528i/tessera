@@ -377,7 +377,7 @@ async function openEditor(login) {
   }
   node("edit-password").type = "password";
   problem("");
-  for (const id of ["search-box", "content", "never"]) {
+  for (const id of ["search-box", "content", "never", "alone"]) {
     node(id).hidden = true;
   }
   node("editor").hidden = false;
@@ -409,6 +409,7 @@ function closeEditor() {
   node("search-box").hidden = false;
   node("content").hidden = false;
   showNever();
+  showAlone();
   node("search").focus();
 }
 
@@ -462,6 +463,15 @@ async function generateInEditor() {
   }
 }
 
+async function showAlone() {
+  if (await aloneOpen()) {
+    node("alone-why").textContent = text("aloneRow", await browserName());
+    node("alone").hidden = false;
+  } else {
+    node("alone").hidden = true;
+  }
+}
+
 async function showNever() {
   const { never = [] } = await extension.storage.local.get("never");
   node("never").hidden = !view.site || !never.includes(view.site);
@@ -501,6 +511,7 @@ async function start() {
   input.focus();
   render();
   showNever();
+  showAlone();
   if (!view.watching) {
     view.watching = true;
     setTimeout(watch, 3000);
@@ -517,6 +528,12 @@ addEventListener("focus", () => {
 });
 
 node("offer").addEventListener("click", (event) => event.isTrusted && offerAgain());
+node("alone-go").addEventListener("click", async (event) => {
+  if (event.isTrusted) {
+    await extension.tabs.create({ url: extension.runtime.getURL("welcome.html") });
+    window.close();
+  }
+});
 node("editor").addEventListener("submit", (event) => (event.isTrusted ? saveEditor(event) : event.preventDefault()));
 node("edit-cancel").addEventListener("click", (event) => event.isTrusted && closeEditor());
 node("edit-reload").addEventListener("click", (event) => event.isTrusted && reloadEditor());

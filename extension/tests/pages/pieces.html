@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in</title></head>
+<body>
+  <h1>Special starts here</h1>
+  <form action="/welcome.html">
+    <p><piece-field name="email" kind="email" label="Email address"></piece-field></p>
+    <p><piece-field name="password" kind="password" label="Password"></piece-field></p>
+    <piece-button type="submit">Sign in</piece-button>
+  </form>
+  <script>
+    customElements.define("piece-field", class extends HTMLElement {
+      connectedCallback() {
+        const kind = this.getAttribute("kind");
+        this.attachShadow({ mode: "open" }).innerHTML = `<label>${this.getAttribute("label")} <input id="inner" name="${this.getAttribute("name")}" type="${kind === "password" ? "password" : "text"}" autocomplete="${kind === "password" ? "current-password" : "email"}"></label>`;
+      }
+    });
+    customElements.define("piece-button", class extends HTMLElement {
+      connectedCallback() {
+        this.attachShadow({ mode: "open" }).innerHTML = "<button><slot></slot></button>";
+        this.addEventListener("click", () => this.closest("form").requestSubmit());
+      }
+    });
+    if (new URLSearchParams(location.search).has("formless")) {
+      const form = document.querySelector("form");
+      const box = document.createElement("div");
+      box.append(...form.childNodes);
+      form.replaceWith(box);
+      document.querySelector("piece-field[kind=password]").closest("p").insertAdjacentHTML("beforeend", "<button type=button>Show</button>");
+    }
+    if (new URLSearchParams(location.search).has("lone")) {
+      document.querySelector("piece-field[kind=password]").closest("p").remove();
+    }
+  </script>
+</body>
+</html>

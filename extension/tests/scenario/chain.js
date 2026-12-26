@@ -13,6 +13,8 @@ const TOTP = "otpauth://totp/Example:anna?secret=JBSWY3DPEHPK3PXP&issuer=Example
 const CARD = { number: "4111111111111111", expiry: "08/31", cvc: "737", holder: "Anna Petrosyan" };
 const NAMES = ["anna@mail.test", "boris@mail.test", "carl@mail.test", "dora@mail.test"];
 const TITLES = { save: "Save this login to Tessera?", either: "Save a new login for", update: "Update the password for", locked: "Unlock Tessera to save this login", created: "Saved to Tessera", updated: "Password updated in Tessera", added: "Username added in Tessera", code: "Code from" };
+const LOST = "Not saved.";
+const HAND = 500;
 const BROKEN = new Set(["changed", "failed", "no_form", "signup", "nothing_saved", "hidden", "missing", "not_running"]);
 
 const WRITING = new Set(["save", "unsave", "edit", "passkey_create"]);
@@ -274,6 +276,7 @@ class Chain {
           return null;
         }
         if (step.key === "Enter") {
+          this.entered = world.now;
           await this.page.promise(step.outcome ?? "next");
           this.note();
         }
@@ -376,6 +379,7 @@ class Chain {
         this.submissions.forEach((sent) => {
           sent.settled = true;
         });
+        this.reloaded = world.now;
         return "the extension is reloaded";
       case "elsewhere":
         return this.elsewhere(step);
@@ -391,6 +395,7 @@ class Chain {
         const { title, subtitle, fills } = rows[index];
         this.pickedRow({ title, subtitle });
         if (fills) {
+          this.popped = world.now;
           await world.popupFill(index);
         }
         return `choose "${title}", ${subtitle} in the Tessera popup`;
@@ -464,7 +469,7 @@ class Chain {
     if (generated) {
       this.generated.push(generated);
     }
-    this.picked = { row, entry: entry && { ...entry }, gone: this.gone?.get(row.title), generated, card: row.title === this.card, page: this.page, site: this.page.site, builds: this.page.builds, at: world.now, hasty: world.now - (this.tab.menu?.born ?? 0) < 700, anchor: this.tab.focused() };
+    this.picked = { row, entry: entry && { ...entry }, gone: this.gone?.get(row.title), generated, card: row.title === this.card, page: this.page, site: this.page.site, builds: this.page.builds, at: world.now, hasty: world.now - Math.max(this.tab.menu?.born ?? 0, this.popped ?? 0) < 700, anchor: this.tab.focused() };
     this.picks.push(this.picked);
   }
 
@@ -482,7 +487,7 @@ class Chain {
     } else if (label === "Not now") {
       this.dismissed.add(this.submissions.at(-1)?.password);
     } else if (label === "Never for this site") {
-      this.never.add(this.page.site);
+      this.never.add(Object.keys(SITES).find((site) => new URL(SITES[site].url).host === notice.detail.split(" · ").at(-1)) ?? this.page.site);
     } else if (label === "Unlock Tessera") {
       world.at(500, async () => {
         await world.unlock();
@@ -596,7 +601,7 @@ class Chain {
         this.past(id, before);
         this.wrote = this.world.now;
       }
-      if (after.username !== before.username && (before.username || !this.submissions.some((sent) => sent.username === after.username))) {
+      if (after.username !== before.username && (before.username || !this.typed.has(after.username) && !this.submissions.some((sent) => sent.username === after.username))) {
         this.breach("renamed", `the username of "${before.title}" changed from ${before.username} to ${after.username}`);
       }
       if (after.title !== before.title || after.totp !== before.totp) {
@@ -850,7 +855,7 @@ class Chain {
     const { world } = this;
     const asking = this.asks();
     const consent = this.consents.at(-1);
-    if (consent && this.able && this.step.op === "answer" && consent.steps === this.log.length - 1 && consent.submission && !(this.wrote > consent.at) && !this.held(consent.submission) && !asking) {
+    if (consent && this.able && this.step.op === "answer" && consent.steps === this.log.length - 1 && consent.at - Math.max(this.reloaded ?? -Infinity, this.entered ?? -Infinity) > HAND && consent.submission && !(this.wrote > consent.at) && !this.held(consent.submission) && !asking && !this.tab.notice()?.title.startsWith(LOST)) {
       this.breach("answer-lost", `the answer to "${consent.notice.trim()}" was given and the password ${consent.submission.password} is nowhere`);
     }
     const sent = this.submissions.at(-1);

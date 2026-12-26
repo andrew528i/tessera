@@ -36,6 +36,7 @@ const SCRIPT_SILENCE: Duration = Duration::from_secs(4);
 pub use typing::Typer;
 
 pub const DEFAULT_SHORTCUT: &str = "Super+Shift+P";
+const SHORTCUT_WITHOUT_SUPER: &str = "Ctrl+Alt+P";
 const SERVICE: &str = "dev.panzer.tessera.Desktop";
 const PATH: &str = "/Desktop";
 const SERVICE_FILE: &str = "dbus-1/services/dev.panzer.tessera.Desktop.service";
@@ -835,6 +836,18 @@ fn typing() -> MutexGuard<'static, Typing> {
     TYPING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn menu_holds_super(desktop: &str) -> bool {
+    desktop.split(':').any(|name| ["X-Cinnamon", "Cinnamon", "MATE"].iter().any(|holder| name.eq_ignore_ascii_case(holder)))
+}
+
+pub fn super_is_held() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| menu_holds_super(&desktop))
+}
+
+pub fn default_shortcut() -> &'static str {
+    if super_is_held() { SHORTCUT_WITHOUT_SUPER } else { DEFAULT_SHORTCUT }
+}
+
 pub fn hold_focus(window: &str) {
     *typing() = Typing { window: window.to_owned(), left: false };
 }
@@ -893,6 +906,12 @@ fn same(left: &Path, right: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_cinnamon_and_mate_are_known_to_hold_super() {
+        assert!(menu_holds_super("X-Cinnamon") && menu_holds_super("ubuntu:X-Cinnamon") && menu_holds_super("MATE"));
+        assert!(!menu_holds_super("KDE") && !menu_holds_super("ubuntu:GNOME") && !menu_holds_super("XFCE") && !menu_holds_super(""));
+    }
 
     #[test]
     fn the_kwin_script_knows_our_process() {

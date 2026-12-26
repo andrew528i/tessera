@@ -1438,6 +1438,10 @@ TestCase {
             verify(named("shortcutRetry").visible && named("shortcutConfigure").visible && named("shortcutChange").visible, reason)
             compare(named("shortcutRetry").text, reason === "unasked" ? "Turn on" : "Try again")
         }
+        verify(!named("shortcutSuperHeld").visible)
+        show({ "shortcutState": "bound", "shortcutReason": "", "shortcutLosesSuper": true })
+        verify(named("shortcutSuperHeld").visible, "a shortcut that the menu of the desktop swallows is not praised")
+        show({ "shortcutState": "off", "shortcutReason": "failed", "shortcutLosesSuper": false })
         press("shortcutRetry")
         compare(fake.last("setShortcut"), ["setShortcut", "Super+Shift+P"])
         compare(show({ "shortcutState": "manual", "shortcutBackend": "manual" }), shownKeys("Bind Super+Shift+P in your desktop settings"))

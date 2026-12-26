@@ -2229,6 +2229,7 @@ impl Controller {
             }
         };
         self.settings.shortcut = shortcut;
+        self.settings.shortcut_chosen = true;
         self.rebind_shortcut();
     }
 
@@ -5191,6 +5192,7 @@ mod tests {
         assert_eq!((controller.shortcut_state.as_str(), controller.shortcut_reason.as_str()), ("off", "unasked"), "nothing has failed before anybody asked");
         controller.set_shortcut(settings::DEFAULT_SHORTCUT.into());
         assert_eq!(bound(&controller.take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())], "the dialog opens once the person chooses the shortcut");
+        assert!(controller.settings.shortcut_chosen);
         assert_eq!((controller.shortcut_state.as_str(), controller.settings.shortcut_consent.as_str()), ("pending", "asked"));
         controller.apply_shortcut();
         assert!(bound(&controller.take_effects()).is_empty(), "no second dialog while the first waits");

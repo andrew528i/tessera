@@ -17,6 +17,19 @@ pub use system::{
     permissions, quick_running, quit_running, raise_main, raise_quick, raise_running, register_app, release_focus, return_focus, running, screenshot, show_running, still_active, system_dark, tried_install, uptime,
 };
 
+#[cfg(target_os = "linux")]
+pub use system::{default_shortcut, super_is_held};
+
+#[cfg(not(target_os = "linux"))]
+pub fn super_is_held() -> bool {
+    false
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn default_shortcut() -> &'static str {
+    DEFAULT_SHORTCUT
+}
+
 type Sink = Arc<dyn Fn(Event) + Send + Sync>;
 
 static SINK: OnceLock<Sink> = OnceLock::new();

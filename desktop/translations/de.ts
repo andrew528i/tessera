@@ -5890,6 +5890,10 @@
         <source>Turn on</source>
         <translation>Einschalten</translation>
     </message>
+    <message>
+        <source>This desktop keeps the Super key for its menu, so the shortcut may not open Tessera. Choose one without Super.</source>
+        <translation>Diese Arbeitsumgebung nutzt die Super-Taste für ihr Menü, daher öffnet das Kürzel Tessera möglicherweise nicht. Wählen Sie eines ohne Super.</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>

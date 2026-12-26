@@ -308,7 +308,7 @@ class TesseraAutofillService : AutofillService() {
                 Diagnostics.log("autofill", "no dataset for an entry: it has nothing for fields usernames=${filling.usernames.size} passwords=${filling.passwords.size}")
                 return@forEach
             }
-            val dataset = if (!unlocked || entry.hasTotp || form.changing) {
+            val dataset = if (!unlocked || vault.isHidden() || entry.hasTotp || form.changing) {
                 AutofillActivity.authenticated(this, presentation, filling, AutofillActivity.Mode.Entry, entry.id, id = id)
             } else {
                 runCatching {
@@ -355,7 +355,9 @@ class TesseraAutofillService : AutofillService() {
                 runCatching {
                     val fields = app.vault.item(entry.id).fields.associate { it.name to it.value }
                     val shown = fields[CARD_NUMBER]?.let { maskedValue(CARD_NUMBER, it) } ?: getString(R.string.kind_card)
-                    card(inline.next(title, shown, icon = entryTile(this, entry.title, entry.urls)), form.cards, fields, id)
+                    val presentation = inline.next(title, shown, icon = entryTile(this, entry.title, entry.urls))
+                    if (app.vault.isHidden()) AutofillActivity.authenticated(this, presentation, form, AutofillActivity.Mode.Card, entry.id, id = id)
+                    else card(presentation, form.cards, fields, id)
                 }.onFailure { Diagnostics.log("autofill", "could not offer a card", it) }.getOrNull()
             } else {
                 AutofillActivity.authenticated(this, inline.next(title, ending ?: getString(R.string.kind_card), icon = entryTile(this, entry.title, entry.urls)), form, AutofillActivity.Mode.Card, entry.id, id = id)

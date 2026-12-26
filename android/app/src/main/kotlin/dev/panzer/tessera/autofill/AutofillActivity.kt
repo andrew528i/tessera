@@ -1260,7 +1260,7 @@ class AutofillActivity : SheetActivity() {
                     Toast.makeText(this@AutofillActivity, getString(R.string.autofill_nothing_to_fill), Toast.LENGTH_SHORT).show()
                 }
             }.onFailure {
-                Toast.makeText(this@AutofillActivity, describe(this@AutofillActivity, it), Toast.LENGTH_LONG).show()
+                if (it !is TesseraException.NotFound) Toast.makeText(this@AutofillActivity, describe(this@AutofillActivity, it), Toast.LENGTH_LONG).show()
             }
             finish()
         }
@@ -1291,7 +1291,7 @@ class AutofillActivity : SheetActivity() {
                     Toast.makeText(this@AutofillActivity, getString(R.string.autofill_nothing_to_fill), Toast.LENGTH_SHORT).show()
                 }
             }.onFailure {
-                Toast.makeText(this@AutofillActivity, describe(this@AutofillActivity, it), Toast.LENGTH_LONG).show()
+                if (it !is TesseraException.NotFound) Toast.makeText(this@AutofillActivity, describe(this@AutofillActivity, it), Toast.LENGTH_LONG).show()
             }
             finish()
         }

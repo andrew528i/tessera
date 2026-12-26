@@ -4335,6 +4335,10 @@
         <source>Try again</source>
         <translation>Reintentar</translation>
     </message>
+    <message>
+        <source>Link copied. Use it before %1, then it is cleared from the clipboard.</source>
+        <translation>Enlace copiado. Úsalo antes de las %1; después se borra del portapapeles.</translation>
+    </message>
 </context>
 <context>
     <name>MarkdownLinkDialog</name>
@@ -8145,6 +8149,22 @@
     <message>
         <source>The website could not be opened. Check that a browser is installed.</source>
         <translation>No se ha podido abrir el sitio web. Comprueba que haya un navegador instalado.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the system settings, or enter the setup key from the website.</source>
+        <translation>No se permitió a Tessera leer la pantalla. Permite las capturas de pantalla para Tessera en los ajustes del sistema o introduce la clave de configuración del sitio web.</translation>
+    </message>
+    <message>
+        <source>No QR code was found in the selected area.</source>
+        <translation>No se encontró ningún código QR en el área seleccionada.</translation>
+    </message>
+    <message>
+        <source>No QR code was found. Put the code where it can be seen on the screen, then scan again.</source>
+        <translation>No se encontró ningún código QR. Coloca el código donde se vea en la pantalla y vuelve a escanear.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the KDE System Settings under Application Permissions, or enter the setup key from the website.</source>
+        <translation>No se permitió a Tessera leer la pantalla. Permite las capturas de pantalla para Tessera en las Preferencias del sistema de KDE, en «Permisos de la aplicación», o introduce la clave de configuración del sitio web.</translation>
     </message>
 </context>
 <context>

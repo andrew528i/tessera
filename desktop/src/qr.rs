@@ -6,7 +6,8 @@ pub fn scan(interactive: bool) -> Result<Option<String>, String> {
     let Some(capture) = platform::screenshot(interactive)? else {
         return Ok(None);
     };
-    let read = read(&capture, &crate::native::tr(if interactive { "in the selected area" } else { "on the screen" }));
+    let missing = crate::native::tr(if interactive { "No QR code was found in the selected area." } else { "No QR code was found. Put the code where it can be seen on the screen, then scan again." });
+    let read = read(&capture, &missing);
     if let Err(error) = std::fs::remove_file(&capture) {
         eprintln!("Cannot remove the screen capture {}: {error}", capture.display());
     }
@@ -33,14 +34,14 @@ pub fn rows(text: &str) -> String {
     matrix(text).iter().map(|row| row.iter().map(|cell| if *cell { '1' } else { '0' }).collect::<String>()).collect::<Vec<_>>().join("\n")
 }
 
-fn read(capture: &Path, place: &str) -> Result<String, String> {
+fn read(capture: &Path, missing: &str) -> Result<String, String> {
     let picture = image::open(capture).map_err(|_| crate::native::tr("The screen capture is empty."))?.to_luma8();
     let mut prepared = rqrr::PreparedImage::prepare(picture);
     let uri = prepared
         .detect_grids()
         .iter()
         .find_map(|grid| grid.decode().ok().map(|(_, content)| content))
-        .ok_or_else(|| crate::native::trn("No QR code was found %1.", &[place]))?;
+        .ok_or_else(|| missing.to_owned())?;
     totp(&uri)
 }
 
@@ -105,19 +106,19 @@ mod tests {
     fn a_totp_qr_code_is_read_from_the_capture() {
         let directory = tempfile::tempdir().unwrap();
         let uri = "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP";
-        assert_eq!(read(&code(uri, directory.path()), "on the screen").unwrap(), uri);
+        assert_eq!(read(&code(uri, directory.path()), "nothing found").unwrap(), uri);
     }
 
     #[test]
     fn other_codes_and_empty_captures_are_explained() {
         let directory = tempfile::tempdir().unwrap();
         assert_eq!(
-            read(&code("https://example.com", directory.path()), "on the screen").unwrap_err(),
+            read(&code("https://example.com", directory.path()), "nothing found").unwrap_err(),
             "The QR code does not contain a TOTP configuration."
         );
         let blank = directory.path().join("blank.png");
         image::GrayImage::from_pixel(64, 64, image::Luma([255])).save(&blank).unwrap();
-        assert_eq!(read(&blank, "in the selected area").unwrap_err(), "No QR code was found in the selected area.");
-        assert_eq!(read(&directory.path().join("missing.png"), "on the screen").unwrap_err(), "The screen capture is empty.");
+        assert_eq!(read(&blank, "nothing found").unwrap_err(), "nothing found");
+        assert_eq!(read(&directory.path().join("missing.png"), "nothing found").unwrap_err(), "The screen capture is empty.");
     }
 }

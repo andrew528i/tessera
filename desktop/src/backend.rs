@@ -268,6 +268,9 @@ pub mod qobject {
         #[cxx_name = "selectValue"]
         fn select_value(self: Pin<&mut Backend>, path: &QString, field: &QString, action: &QString, totp_period: i32);
         #[qinvokable]
+        #[cxx_name = "copyLink"]
+        fn copy_link(self: Pin<&mut Backend>, link: &QString, message: &QString, valid_until: f64);
+        #[qinvokable]
         #[cxx_name = "copyValue"]
         fn copy_with_message(self: Pin<&mut Backend>, value: &QString, message: &QString, valid_until: f64, sensitive: bool);
         #[qinvokable]
@@ -1246,6 +1249,11 @@ impl qobject::Backend {
     pub fn select_value(self: Pin<&mut Self>, path: &QString, field: &QString, action: &QString, totp_period: i32) {
         let (path, field, action) = (path.to_string(), field.to_string(), action.to_string());
         self.drive(move |controller| controller.select_value(path, field, action, totp_period));
+    }
+
+    pub fn copy_link(self: Pin<&mut Self>, link: &QString, message: &QString, valid_until: f64) {
+        let (link, message) = (Zeroizing::new(link.to_string()), message.to_string());
+        self.drive(move |controller| controller.copy_link(link, message, valid_until));
     }
 
     pub fn copy_with_message(self: Pin<&mut Self>, value: &QString, message: &QString, valid_until: f64, sensitive: bool) {

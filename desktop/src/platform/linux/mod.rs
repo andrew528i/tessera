@@ -373,8 +373,16 @@ pub fn screenshot(interactive: bool) -> Result<Option<PathBuf>, String> {
         Err(ashpd::Error::Response(ResponseError::Cancelled)) if interactive => Ok(None),
         Err(error) => {
             eprintln!("Screenshot failed: {error}");
-            Err(crate::native::tr("Could not capture the QR code."))
+            Err(capture_failure(&error))
         }
+    }
+}
+
+fn capture_failure(error: &ashpd::Error) -> String {
+    match error {
+        ashpd::Error::Response(_) if on_kde() => crate::native::tr("Tessera was not allowed to read the screen. Allow screenshots for Tessera in the KDE System Settings under Application Permissions, or enter the setup key from the website."),
+        ashpd::Error::Response(_) => crate::native::tr("Tessera was not allowed to read the screen. Allow screenshots for Tessera in the system settings, or enter the setup key from the website."),
+        _ => crate::native::tr("Could not capture the QR code."),
     }
 }
 
@@ -620,6 +628,10 @@ async fn scheme(settings: &Settings) -> Option<bool> {
         ColorScheme::NoPreference if on_gnome() => Some(false),
         ColorScheme::NoPreference => settings.read::<String>(GTK_SETTINGS, GTK_THEME).await.ok().map(|theme| dark_theme(&theme)),
     }
+}
+
+fn on_kde() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| desktop.split(':').any(|name| name == "KDE"))
 }
 
 fn on_gnome() -> bool {
@@ -911,6 +923,13 @@ mod tests {
     fn only_cinnamon_and_mate_are_known_to_hold_super() {
         assert!(menu_holds_super("X-Cinnamon") && menu_holds_super("ubuntu:X-Cinnamon") && menu_holds_super("MATE"));
         assert!(!menu_holds_super("KDE") && !menu_holds_super("ubuntu:GNOME") && !menu_holds_super("XFCE") && !menu_holds_super(""));
+    }
+
+    #[test]
+    fn a_refused_screen_capture_says_where_to_allow_it() {
+        let refused = [ResponseError::Other, ResponseError::Cancelled].map(|response| capture_failure(&ashpd::Error::Response(response)));
+        assert!(refused.iter().all(|text| text.to_lowercase().contains("system settings") && text.contains("setup key")), "{refused:?}");
+        assert_eq!(capture_failure(&ashpd::Error::NoResponse), "Could not capture the QR code.");
     }
 
     #[test]

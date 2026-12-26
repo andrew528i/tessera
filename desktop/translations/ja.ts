@@ -4331,6 +4331,10 @@
         <source>Try again</source>
         <translation>再試行</translation>
     </message>
+    <message>
+        <source>Link copied. Use it before %1, then it is cleared from the clipboard.</source>
+        <translation>リンクをコピーしました。%1 までに使用してください。その後クリップボードから消去されます。</translation>
+    </message>
 </context>
 <context>
     <name>MarkdownLinkDialog</name>
@@ -8139,6 +8143,22 @@
     <message>
         <source>The website could not be opened. Check that a browser is installed.</source>
         <translation>ウェブサイトを開けませんでした。ブラウザがインストールされているか確認してください。</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the system settings, or enter the setup key from the website.</source>
+        <translation>Tessera による画面の読み取りが許可されませんでした。システム設定で Tessera のスクリーンショットを許可するか、ウェブサイトのセットアップキーを入力してください。</translation>
+    </message>
+    <message>
+        <source>No QR code was found in the selected area.</source>
+        <translation>選択した範囲に QR コードが見つかりませんでした。</translation>
+    </message>
+    <message>
+        <source>No QR code was found. Put the code where it can be seen on the screen, then scan again.</source>
+        <translation>QR コードが見つかりませんでした。コードを画面上で見える位置に置いて、もう一度スキャンしてください。</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the KDE System Settings under Application Permissions, or enter the setup key from the website.</source>
+        <translation>Tessera による画面の読み取りが許可されませんでした。KDE のシステム設定の「アプリケーションの権限」で Tessera のスクリーンショットを許可するか、ウェブサイトのセットアップキーを入力してください。</translation>
     </message>
 </context>
 <context>

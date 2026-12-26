@@ -4335,6 +4335,10 @@
         <source>Try again</source>
         <translation>Réessayer</translation>
     </message>
+    <message>
+        <source>Link copied. Use it before %1, then it is cleared from the clipboard.</source>
+        <translation>Lien copié. Utilisez-le avant %1, il est ensuite effacé du presse-papiers.</translation>
+    </message>
 </context>
 <context>
     <name>MarkdownLinkDialog</name>
@@ -8145,6 +8149,22 @@
     <message>
         <source>The website could not be opened. Check that a browser is installed.</source>
         <translation>Impossible d&apos;ouvrir le site web. Vérifiez qu&apos;un navigateur est installé.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the system settings, or enter the setup key from the website.</source>
+        <translation>Tessera n&apos;a pas été autorisé à lire l&apos;écran. Autorisez les captures d&apos;écran pour Tessera dans les paramètres du système ou saisissez la clé de configuration du site web.</translation>
+    </message>
+    <message>
+        <source>No QR code was found in the selected area.</source>
+        <translation>Aucun code QR trouvé dans la zone sélectionnée.</translation>
+    </message>
+    <message>
+        <source>No QR code was found. Put the code where it can be seen on the screen, then scan again.</source>
+        <translation>Aucun code QR trouvé. Placez le code là où il est visible à l&apos;écran, puis scannez à nouveau.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the KDE System Settings under Application Permissions, or enter the setup key from the website.</source>
+        <translation>Tessera n&apos;a pas été autorisé à lire l&apos;écran. Autorisez les captures d&apos;écran pour Tessera dans la Configuration du système de KDE, sous « Permissions pour l&apos;application », ou saisissez la clé de configuration du site web.</translation>
     </message>
 </context>
 <context>

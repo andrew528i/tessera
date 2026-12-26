@@ -67,3 +67,30 @@ impl FontResolver for SystemFonts {
         self.fonts.load(key)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    fn colors(text: &str) -> usize {
+        let svg = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="10" y="75" font-size="70" fill="#d01020">{text}</text></svg>"##);
+        let image = crate::drawn(&svg).unwrap();
+        image.pixels().filter(|pixel| pixel[3] == 255).map(|pixel| [pixel[0] / 32, pixel[1] / 32, pixel[2] / 32]).collect::<HashSet<_>>().len()
+    }
+
+    #[test]
+    fn letters_and_emoji_are_drawn_with_the_fonts_of_the_system() {
+        let fonts = system();
+        assert!(!cfg!(target_os = "android") || (fonts.plain.is_some() && fonts.bold.is_some() && !fonts.emoji.is_empty()), "Android always has its fonts");
+        if fonts.plain.is_some() {
+            assert_eq!(colors("G"), 1, "a letter has the colour of the icon");
+        }
+        if !fonts.emoji.is_empty() {
+            for emoji in ["🚀", "🔒", "❤️", "👩‍💻"] {
+                assert!(colors(emoji) > 1, "{emoji} has its own colours");
+            }
+        }
+    }
+}

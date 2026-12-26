@@ -14,6 +14,7 @@ const PROMPT_MILLIS = 2 * 60 * 1000;
 const QUESTIONS = new Set(["save", "either", "update", "locked"]);
 const AWAY_MILLIS = 8000;
 const AWAY_POLL_MILLIS = 500;
+const AWAY = new Set(["not_running", "failed"]);
 const OLDER = new Set(["invalid", "outdated"]);
 const FOLLOW_MILLIS = 20 * 1000;
 const HELD_MILLIS = 30 * 1000;
@@ -281,7 +282,7 @@ function submitted(message, sender) {
 async function askPatiently(request) {
   const until = Date.now() + AWAY_MILLIS;
   let reply = await ask(request);
-  while (reply.error === "not_running" && Date.now() < until) {
+  while (AWAY.has(reply.error) && Date.now() < until) {
     await pause(AWAY_POLL_MILLIS);
     reply = await ask(request);
   }

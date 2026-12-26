@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import signal
 import time
 
 from walk import FRESH, OTHER, SITE, Walk, options, wait
@@ -267,8 +268,25 @@ def main():
             b().press_notice(english("updatePassword"))
             walk.check("Update stores the new password", walk.asked(english("updatedTitle")) and walk.stored(other[0]) == "saves-Mine-2", walk.entries(FRESH))
 
+    def dying():
+        walk.clear(FRESH)
+        fresh("app.html?button=submit")
+        walk.type_into("username", NAME)
+        walk.type_into("password", "saves-Dying-1")
+        walk.daemon.send_signal(signal.SIGSTOP)
+        walk.click("go")
+        time.sleep(1.5)
+        walk.daemon.kill()
+        walk.daemon.wait(timeout=20)
+        walk.desk.close()
+        walk.start_daemon()
+        shown = walk.asked(english("lockedSaveTitle"), 12)
+        walk.check("a sign-in in the very second in which the daemon dies is kept", shown, b().notice())
+        walk.unlock()
+        walk.check("and asked about once it is unlocked", walk.asked(english("saveAsk"), 12), b().notice())
+
     made = [("generated older", generated_older)] if walk.arguments.older else [("generated over existing", generated_over_existing), ("generated ignored", generated_ignored)]
-    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed), ("pieces", pieces), ("boxed", boxed), ("at once", at_once), ("answer lost", answer_lost), ("overtaken", overtaken)])
+    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed), ("pieces", pieces), ("boxed", boxed), ("at once", at_once), ("answer lost", answer_lost), ("overtaken", overtaken), ("dying", dying)])
 
 
 if __name__ == "__main__":

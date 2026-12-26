@@ -1921,11 +1921,18 @@ impl Vault {
             return Ok(0);
         }
         self.write(|batch| {
+            let mut purged = 0;
             for id in &expired {
-                let item = batch.load(*id)?;
-                batch.purge(item)?;
+                let item = match batch.load(*id) {
+                    Err(Error::NotFound) => continue,
+                    item => item?,
+                };
+                if item.trashed_at().is_some_and(|at| now.saturating_sub(at) >= TRASH_MILLIS) {
+                    batch.purge(item)?;
+                    purged += 1;
+                }
             }
-            Ok(expired.len())
+            Ok(purged)
         })
     }
 
@@ -5297,6 +5304,34 @@ mod tests {
         assert_eq!(vault.recover(loser_password).unwrap(), 0, "the unknown record recovers nothing and blocks nothing");
         assert!(!vault.needs_recovery().unwrap());
         assert_eq!(vault.entries().unwrap().len(), 1, "the login is still there");
+    }
+
+    #[test]
+    fn the_monthly_cleaning_spares_an_entry_restored_while_it_waits() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let id = login(&mut vault, "Restored", "secret");
+        vault.trash_item(id).unwrap();
+        vault.refresh().unwrap();
+        let mut other = vault.fork().unwrap();
+        let (ready, waiting) = std::sync::mpsc::channel();
+        let restoring = std::thread::spawn(move || {
+            other
+                .write(|batch| {
+                    let mut item = batch.load(id)?;
+                    item.set(field::TRASHED, None, false, batch.stamp);
+                    batch.save(item)?;
+                    ready.send(()).unwrap();
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    Ok(())
+                })
+                .unwrap();
+        });
+        waiting.recv().unwrap();
+        assert_eq!(vault.purge_expired(now_millis() + 2 * TRASH_MILLIS).unwrap(), 0);
+        restoring.join().unwrap();
+        vault.invalidate();
+        assert_eq!(vault.entries().unwrap().iter().map(|item| item.id).collect::<Vec<_>>(), [id]);
     }
 
     #[test]

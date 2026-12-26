@@ -157,7 +157,11 @@
         <item quantity="many">%1$d itens somem de todos os dispositivos e não podem ser recuperados.</item>
         <item quantity="other">%1$d itens somem de todos os dispositivos e não podem ser recuperados.</item>
     </plurals>
-    <string name="settings_trash_emptied">Lixeira esvaziada</string>
+    <plurals name="settings_trash_emptied">
+        <item quantity="one">%1$d item excluído para sempre</item>
+        <item quantity="many">%1$d itens excluídos para sempre</item>
+        <item quantity="other">%1$d itens excluídos para sempre</item>
+    </plurals>
     <string name="settings_purge_title">Excluir %1$s para sempre?</string>
     <string name="settings_purge_text">Ele some de todos os dispositivos e não pode ser recuperado.</string>
     <string name="settings_purged">%1$s excluído</string>

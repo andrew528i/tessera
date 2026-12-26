@@ -1232,6 +1232,7 @@ pub enum GuestStage {
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct GuestInfo {
+    pub fingerprint: String,
     pub name: String,
     pub desktop: bool,
     pub known: bool,
@@ -1832,6 +1833,7 @@ impl Tessera {
     pub fn guest_status(&self) -> Option<GuestInfo> {
         let view = self.guests.view()?;
         Some(GuestInfo {
+            fingerprint: view.fingerprint,
             name: view.name,
             desktop: view.kind != Some(DeviceKind::Mobile),
             known: view.known,
@@ -2370,6 +2372,11 @@ impl Tessera {
     pub fn purge(&self, id: String) -> Outcome<()> {
         let target = self::id(&id)?;
         self.with(|vault| Ok(vault.purge_item(target)?))
+    }
+
+    pub fn purge_many(&self, ids: Vec<String>) -> Outcome<u32> {
+        let ids = ids.iter().map(|id| self::id(id)).collect::<Outcome<Vec<_>>>()?;
+        self.with(|vault| Ok(vault.purge_many(&ids)? as u32))
     }
 
     pub fn groups(&self) -> Outcome<Vec<GroupInfo>> {
@@ -4021,6 +4028,12 @@ mod tests {
         assert_eq!(second.undo_preview_import(imported.activity.clone()).unwrap().entries, 2500);
         assert_eq!(second.undo_import(imported.activity).unwrap(), 2500);
         assert!(second.entries().unwrap().is_empty() && second.groups().unwrap().is_empty());
+        let trashed: Vec<String> = second.trashed().unwrap().into_iter().map(|entry| entry.id).collect();
+        second.restore(trashed[0].clone()).unwrap();
+        second.purge(trashed[1].clone()).unwrap();
+        assert_eq!(second.purge_many(trashed.clone()).unwrap(), 2498);
+        assert!(second.trashed().unwrap().is_empty());
+        assert_eq!(second.entries().unwrap().iter().map(|entry| &entry.id).collect::<Vec<_>>(), [&trashed[0]], "an entry restored meanwhile stays");
     }
 
     #[test]

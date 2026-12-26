@@ -317,7 +317,9 @@ impl Session {
                 done()
             }
             Request::Purge { id } => {
-                vault.purge_item(id)?;
+                if vault.purge_many(&[id])? == 0 {
+                    return Err(Error::NotFound.into());
+                }
                 done()
             }
             Request::Groups => {

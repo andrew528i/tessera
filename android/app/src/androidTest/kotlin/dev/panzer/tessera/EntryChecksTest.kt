@@ -280,9 +280,11 @@ class EntryChecksTest {
         try {
             app.startActivity(Intent(app, SampleActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             device.wait(Until.findObjects(By.clazz("android.widget.EditText")), 15_000)?.firstOrNull()?.click() ?: error("the sample page did not open")
-            val suggestion = device.wait(Until.findObject(By.text(app.getString(R.string.sample_login))), 15_000) ?: error("Tessera offered nothing")
+            val suggestion = Until.findObject(By.text(app.getString(R.string.sample_login)))
+            device.wait(suggestion, 15_000) ?: error("Tessera offered nothing")
             device.executeShellCommand("screencap -p $shots/sample-offer.png")
-            suggestion.click()
+            device.waitForIdle()
+            device.wait(suggestion, 5_000)?.click() ?: error("the offer went away")
             compose.waitUntil(15_000) { device.hasObject(By.text(app.getString(R.string.sample_filled))) }
             device.executeShellCommand("screencap -p $shots/sample-filled.png")
             device.findObject(By.text(app.getString(R.string.sample_done))).click()

@@ -59,7 +59,9 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import uniffi.tessera.FieldValue
+import uniffi.tessera.ImportFormat
 import uniffi.tessera.Kind
+import uniffi.tessera.Placement
 import uniffi.tessera.Style
 
 @RunWith(AndroidJUnit4::class)
@@ -211,6 +213,28 @@ class VaultListTest {
         compose.onNodeWithTag("weak:Health two").performScrollTo().performClick()
         waitFor("title")
         assertEquals("Health two", text("title"))
+    }
+
+    @Test
+    fun thousandsOfWeakAndTrashedEntriesOpenAtOnceAndLeaveAtOnce() {
+        val csv = "name,url,username,password,note\n" + (0 until 3000).joinToString("") { "Many $it,https://many$it.example,user$it,many$it,\n" }
+        val imported = runBlocking { app.vault.importFile(ImportFormat.CHROME_CSV, csv.toByteArray(), null, null, Placement.GENERAL, null) }
+        waitFor("entries")
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("health")
+        compose.onNodeWithTag("health").performScrollTo().performClick()
+        waitFor("healthList")
+        compose.waitUntil(20_000) { compose.onAllNodes(hasText("user", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("back").performClick()
+        assertEquals(3000u, runBlocking { app.vault.undoImport(imported.activity) })
+        waitFor("trashList")
+        compose.onNodeWithTag("trashList").performScrollTo().performClick()
+        waitFor("emptyTrash")
+        compose.onNodeWithTag("emptyTrash").performClick()
+        waitFor("confirmEmptyTrash")
+        compose.onNodeWithTag("confirmEmptyTrash").performClick()
+        waitFor("trashEmpty")
+        assertTrue(runBlocking { app.vault.trashed() }.isEmpty())
     }
 
     @Test
@@ -710,6 +734,7 @@ class VaultListTest {
         val statement = """{"body":"${Base64.encodeToString(body, Base64.NO_WRAP)}","signature":"AA=="}""".toByteArray()
         val digest = MessageDigest.getInstance("SHA-256").digest(statement)
         fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+        app.vault.beforeSync = { throw NoPeers(emptyList()) }
         try {
             changeReplicaFromAnotherProcess("INSERT OR REPLACE INTO statements (digest, body) VALUES (x'${hex(digest)}', x'${hex(statement)}');")
             runBlocking { app.vault.reload() }
@@ -731,6 +756,7 @@ class VaultListTest {
         } finally {
             changeReplicaFromAnotherProcess("DELETE FROM statements WHERE digest = x'${hex(digest)}';")
             runBlocking { app.vault.reload() }
+            app.vault.beforeSync = null
         }
         compose.waitUntil(15_000) {
             compose.onAllNodes(hasTestTag("syncStatus") and hasText(app.getString(R.string.sync_newer_format)), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
@@ -759,7 +785,11 @@ class VaultListTest {
             for ((mode, folder) in listOf(ThemeMode.LIGHT to "light", ThemeMode.DARK to "dark")) {
                 setTheme(mode)
                 val one = offline("Workstation")
-                compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("syncStatus") and hasText(one), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                try {
+                    compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("syncStatus") and hasText(one), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                } catch (timeout: ComposeTimeoutException) {
+                    throw AssertionError("the header says \"${text("syncStatus")}\" and not \"$one\"", timeout)
+                }
                 assertTrue("an offline device is not a failure", compose.onAllNodes(hasText(failed), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
                 compose.waitForIdle()
                 Thread.sleep(800)

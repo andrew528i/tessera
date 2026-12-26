@@ -1020,6 +1020,8 @@ class Vault(
 
     suspend fun purge(id: String) = changed { it.purge(id) }
 
+    suspend fun purgeMany(ids: List<String>): Int = changed { it.purgeMany(ids).toInt() }
+
     suspend fun revert(id: String, version: Version) = changed { it.revert(id, version) }
 
     suspend fun createGroup(name: String): String = changed { it.createGroup(name) }

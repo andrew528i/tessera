@@ -1616,6 +1616,11 @@ fn a_browser_page_saves_a_sign_up_and_only_asks_before_it_changes_a_login() {
     let gone = save(&mut browser, "https://gone.example.com", input(Some("gone"), "gone-Secret-8", true), None).unwrap().id;
     desk.call::<()>(&Request::Trash { id: gone }).unwrap();
     assert_eq!(edit(&mut browser, gone, vec![change("title", "gone.example.com", "Gone")]).unwrap_err().code, ErrorCode::NotFound, "a login trashed meanwhile is not edited");
+    desk.call::<()>(&Request::Restore { id: gone }).unwrap();
+    assert_eq!(desk.call::<()>(&Request::Purge { id: gone }).unwrap_err().code, ErrorCode::NotFound, "an entry restored meanwhile is not deleted for good");
+    desk.call::<()>(&Request::Trash { id: gone }).unwrap();
+    desk.call::<()>(&Request::Purge { id: gone }).unwrap();
+    assert_eq!(desk.call::<()>(&Request::Purge { id: gone }).unwrap_err().code, ErrorCode::NotFound);
 
     let local = save(&mut browser, "http://127.0.0.1:8770", input(Some("dev"), "local-Secret-4", true), None).unwrap();
     assert_eq!(password_on(&mut browser, "http://127.0.0.1:8770", local.id).as_deref(), Some("local-Secret-4"), "a page without TLS keeps its own origin");

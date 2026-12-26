@@ -6,8 +6,8 @@ mod macos;
 mod windows;
 
 #[cfg(target_os = "linux")]
-pub use linux::{show_quick, started_by};
+pub use linux::{let_desktop_come_forward, show_quick, started_by};
 #[cfg(target_os = "macos")]
-pub use macos::{show_quick, started_by};
+pub use macos::{let_desktop_come_forward, show_quick, started_by};
 #[cfg(windows)]
-pub use windows::{show_quick, started_by};
+pub use windows::{let_desktop_come_forward, show_quick, started_by};

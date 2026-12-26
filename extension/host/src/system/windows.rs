@@ -24,6 +24,10 @@ pub fn started_by(browser: impl Fn(&Path) -> bool) -> bool {
     browser(&path)
 }
 
+pub fn let_desktop_come_forward() {
+    unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+}
+
 pub fn show_quick() -> Result<(), String> {
     if ask_quick().is_ok() {
         return Ok(());
@@ -41,7 +45,7 @@ pub fn show_quick() -> Result<(), String> {
 }
 
 fn ask_quick() -> std::io::Result<()> {
-    unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+    let_desktop_come_forward();
     let stream = Stream::connect(desktop_address())?;
     stream.set_read_timeout(Some(START_WAIT))?;
     (&stream).write_all(b"quick\n")?;

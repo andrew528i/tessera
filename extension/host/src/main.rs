@@ -66,7 +66,10 @@ fn browser_program(path: &Path) -> bool {
 
 fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> std::io::Result<()> {
     match command {
-        Command::Pair { name, token } => send(output, call::<BrowserPairing>(socket, &Request::BrowserPair { name, token })),
+        Command::Pair { name, token } => {
+            system::let_desktop_come_forward();
+            send(output, call::<BrowserPairing>(socket, &Request::BrowserPair { name, token }))
+        }
         Command::State { token } => send(output, call::<()>(socket, &Request::PageState { token }).map(|()| "unlocked")),
         Command::Unlock { token } => send(output, unlock(socket, token)),
         Command::Logins { token, origin } => send(output, call::<Vec<PageLogin>>(socket, &Request::PageLogins { token, origin })),

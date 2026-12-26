@@ -31,6 +31,8 @@ fn ask_quick() -> std::io::Result<()> {
     if answer.trim() == "ok" { Ok(()) } else { Err(std::io::Error::other("Tessera Desktop refused the request")) }
 }
 
+pub fn let_desktop_come_forward() {}
+
 pub fn show_quick() -> Result<(), String> {
     if ask_quick().is_ok() {
         return Ok(());

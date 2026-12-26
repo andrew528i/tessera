@@ -99,6 +99,13 @@ function tesseraPage(mode, origin, signature, values) {
     return form;
   };
   const outward = (node) => node.parentElement ?? node.getRootNode().host ?? null;
+  const holds = (outer, field) => {
+    let node = field;
+    while (node && !outer.contains(node)) {
+      node = node.getRootNode().host ?? null;
+    }
+    return Boolean(node);
+  };
   const formOf = (field) => {
     let node = field.form ?? field;
     while (node && node.localName !== "form") {
@@ -114,7 +121,7 @@ function tesseraPage(mode, origin, signature, values) {
       }
       return forms.indexOf(form);
     }
-    const alone = (node) => field.type === "password" && inputs.every((other) => other === field || !node.contains(other));
+    const alone = (node) => field.type === "password" && inputs.every((other) => other === field || !holds(node, other));
     let own = null;
     for (let node = outward(field); node && node !== field.ownerDocument.body; node = outward(node)) {
       if (named(node).length) {

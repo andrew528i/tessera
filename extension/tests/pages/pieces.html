@@ -21,6 +21,13 @@
         this.addEventListener("click", () => this.closest("form").requestSubmit());
       }
     });
+    if (new URLSearchParams(location.search).has("formless")) {
+      const form = document.querySelector("form");
+      const box = document.createElement("div");
+      box.append(...form.childNodes);
+      form.replaceWith(box);
+      document.querySelector("piece-field[kind=password]").closest("p").insertAdjacentHTML("beforeend", "<button type=button>Show</button>");
+    }
     if (new URLSearchParams(location.search).has("lone")) {
       document.querySelector("piece-field[kind=password]").closest("p").remove();
     }

@@ -167,7 +167,7 @@ fn main() {
     if native == "cpp/native_mac.mm" {
         println!("cargo::rerun-if-changed=cpp/native_mac.mm");
         println!("cargo::rerun-if-changed=cpp/platform.h");
-        for framework in ["AppKit", "ApplicationServices", "Carbon", "ScreenCaptureKit", "ServiceManagement", "UserNotifications"] {
+        for framework in ["AppKit", "ApplicationServices", "Carbon", "ScreenCaptureKit", "Security", "ServiceManagement", "UserNotifications"] {
             println!("cargo::rustc-link-lib=framework={framework}");
         }
         println!("cargo::rustc-link-arg=-Wl,-rpath,@executable_path/../Frameworks");

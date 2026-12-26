@@ -22,6 +22,7 @@
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import <Carbon/Carbon.h>
+#import <Security/Security.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <ServiceManagement/ServiceManagement.h>
 #import <UserNotifications/UserNotifications.h>
@@ -881,6 +882,26 @@ bool tesseraMacFocusStillIn(int pid, long number)
 bool tesseraMacTrusted(bool ask)
 {
     return AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef) @{ (__bridge NSString*)kAXTrustedCheckOptionPrompt : @(ask) });
+}
+
+char* tesseraMacBuild()
+{
+    SecStaticCodeRef installed = nullptr;
+    SecCodeRef running = nullptr;
+    SecRequirementRef requirement = nullptr;
+    CFStringRef described = nullptr;
+    NSString* build = nil;
+    if (SecStaticCodeCreateWithPath((__bridge CFURLRef)NSBundle.mainBundle.bundleURL, kSecCSDefaultFlags, &installed) == errSecSuccess
+        && SecCodeCopySelf(kSecCSDefaultFlags, &running) == errSecSuccess
+        && SecCodeCopyDesignatedRequirement(installed, kSecCSDefaultFlags, &requirement) == errSecSuccess
+        && SecCodeCheckValidity(running, kSecCSDefaultFlags, requirement) == errSecSuccess
+        && SecRequirementCopyString(requirement, kSecCSDefaultFlags, &described) == errSecSuccess) {
+        build = CFBridgingRelease(described);
+    }
+    if (requirement) CFRelease(requirement);
+    if (running) CFRelease(running);
+    if (installed) CFRelease(installed);
+    return owned(build);
 }
 
 void tesseraMacOpenPane(const char* pane)

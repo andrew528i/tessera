@@ -1009,7 +1009,9 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     var emptying by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     val now = rememberNow()
-    LaunchedEffect(refresh) {
+    val entries by vault.entries.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vault.syncSoon(0) }
+    LaunchedEffect(refresh, entries) {
         runCatching { vault.trashed() }.onSuccess { trashed = it }.onFailure {
             trashed = emptyList()
             onMessage(describe(context, it))

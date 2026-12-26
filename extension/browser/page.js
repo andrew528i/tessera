@@ -76,6 +76,10 @@ function tesseraPage(mode, origin, signature, values) {
   };
   walk(document);
   const inputs = fields.filter(shown).slice(0, 200);
+  const completes = (field) => {
+    const now = field.getAttribute("autocomplete");
+    return now === "off" ? (globalThis.tesseraCompletes?.get(field) ?? now) : now;
+  };
   const kind = (field) => (field.localName === "select" ? "select" : field.type);
   const page = (globalThis.tesseraDocument ??= crypto.randomUUID());
   const signed = [page, ...inputs.map((field) => [kind(field), field.name, field.id].join("\u0001"))].join("\u0002");
@@ -119,7 +123,7 @@ function tesseraPage(mode, origin, signature, values) {
     return 1000 + containers.indexOf(own);
   };
   const phoneHints = (field) => {
-    if (field.localName !== "input" || !(field.type === "tel" || /tel|phone|mobile/i.test(`${field.name} ${field.id} ${field.getAttribute("autocomplete") ?? ""}`))) {
+    if (field.localName !== "input" || !(field.type === "tel" || /tel|phone|mobile/i.test(`${field.name} ${field.id} ${completes(field) ?? ""}`))) {
       return [];
     }
     const found = [];
@@ -207,7 +211,7 @@ function tesseraPage(mode, origin, signature, values) {
       type: kind(field),
       name: clip(field.name),
       id: clip(field.id),
-      autocomplete: clip(field.getAttribute("autocomplete")),
+      autocomplete: clip(completes(field)),
       placeholder: clip(field.placeholder),
       label: label(field),
       aria_label: clip(field.getAttribute("aria-label")),

@@ -177,9 +177,12 @@ class Walk:
         if self.arguments.browser == "firefox":
             self.written = install_manifests(self.arguments.host)
             firefox_profile(pathlib.Path(self.profile.name), 2835, self.arguments.dark, "en-US", 1.0)
+            shape = [] if self.arguments.visible else ["--headless"]
+            if not self.arguments.visible:
+                environment = {**environment, "MOZ_HEADLESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "860"}
             self.process = subprocess.Popen(
-                ["firefox", "--headless", "--marionette", "--remote-allow-system-access", "--no-remote", "--profile", self.profile.name, "about:blank"],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**environment, "MOZ_HEADLESS": "1", "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "860"})
+                ["firefox", *shape, "--marionette", "--remote-allow-system-access", "--no-remote", "--profile", self.profile.name, "about:blank"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**environment, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
             m = Marionette(2835)
             m.socket.settimeout(240)
             m.call("WebDriver:NewSession", capabilities={"pageLoadStrategy": "eager", "timeouts": {"pageLoad": 25000, "script": 60000}})
@@ -231,7 +234,7 @@ class Walk:
         shown = wait("the code on the welcome page", lambda: (lambda words: words if words and f"{code[:3]} {code[3:]}" in words else None)(read()))
         self.desk.call({"op": "browser-answer", "code": code, "allow": True})
         try:
-            wait("the connected page", lambda: self.english("connectedTitle") in (read() or ""), 10)
+            wait("the connected page", lambda: any(self.english(title) in (read() or "") for title in ("connectedTitle", "aloneTitle")), 10)
         except AssertionError:
             self.check("the welcome page turns to connected by itself", False, shown)
 
@@ -344,5 +347,6 @@ def options(parser):
     parser.add_argument("--extension", required=True, help="the build of the extension for this browser")
     parser.add_argument("--only", action="append", help="run only this group (repeatable)")
     parser.add_argument("--shots", help="save screenshots into this folder")
+    parser.add_argument("--visible", action="store_true", help="run in a window with the browser's own password suggestions, as a person sees it")
     parser.add_argument("--dark", action="store_true")
     return parser.parse_args()

@@ -365,7 +365,7 @@
     "message": "Questo browser non è associato"
   },
   "unpairedBody": {
-    "message": "Apri Tessera dal pulsante nella barra degli strumenti per associarlo."
+    "message": "Collegalo e i tuoi accessi compariranno qui."
   },
   "outdatedTitle": {
     "message": "Tessera va aggiornato"
@@ -446,6 +446,58 @@
   },
   "connectedBody": {
     "message": "Fai clic in un campo di accesso su qualsiasi sito web e Tessera propone i tuoi accessi. Puoi chiudere questa pagina."
+  },
+  "aloneTitle": {
+    "message": "Ancora un passo"
+  },
+  "aloneBody": {
+    "message": "Anche $VALUE$ propone di salvare le password e i suoi suggerimenti coprono quelli di Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneYes": {
+    "message": "Usa solo Tessera"
+  },
+  "aloneDone": {
+    "message": "$VALUE$ non propone più di salvare le password. Quelle che ha restano lì e Tessera può importarle.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBlocked": {
+    "message": "La tua organizzazione o un’altra estensione controlla come $VALUE$ salva le password, quindi continuerà a proporlo.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneRow": {
+    "message": "I suggerimenti di $VALUE$ coprono quelli di Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneGo": {
+    "message": "Cambia"
+  },
+  "connect": {
+    "message": "Collega"
+  },
+  "aloneAsks": {
+    "message": "$VALUE$ chiederà poi delle impostazioni sulla privacy. Riguarda solo ciò che $VALUE$ propone di salvare, Tessera non cambia altro.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   },
   "saveLogin": {
     "message": "Salva"

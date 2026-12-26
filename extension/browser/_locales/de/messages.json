@@ -365,7 +365,7 @@
     "message": "Dieser Browser ist nicht verbunden"
   },
   "unpairedBody": {
-    "message": "Öffnen Sie Tessera über die Schaltfläche in der Symbolleiste, um ihn zu verbinden."
+    "message": "Verbinden Sie ihn, dann erscheinen Ihre Logins hier."
   },
   "outdatedTitle": {
     "message": "Tessera muss aktualisiert werden"
@@ -446,6 +446,58 @@
   },
   "connectedBody": {
     "message": "Klicken Sie auf einer Website in ein Anmeldefeld, und Tessera bietet Ihre Anmeldungen an. Sie können diese Seite schließen."
+  },
+  "aloneTitle": {
+    "message": "Noch ein Schritt"
+  },
+  "aloneBody": {
+    "message": "$VALUE$ bietet auch an, Passwörter zu speichern, und verdeckt mit seinen Vorschlägen die von Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneYes": {
+    "message": "Nur Tessera verwenden"
+  },
+  "aloneDone": {
+    "message": "$VALUE$ bietet nicht mehr an, Passwörter zu speichern. Bereits gespeicherte bleiben dort, und Tessera kann sie importieren.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBlocked": {
+    "message": "Ihre Organisation oder eine andere Erweiterung bestimmt, wie $VALUE$ Passwörter speichert. Deshalb bietet es das weiter an.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneRow": {
+    "message": "$VALUE$ verdeckt mit eigenen Vorschlägen die von Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneGo": {
+    "message": "Ändern"
+  },
+  "connect": {
+    "message": "Verbinden"
+  },
+  "aloneAsks": {
+    "message": "$VALUE$ fragt dann nach Datenschutzeinstellungen. Es geht nur darum, was $VALUE$ zum Speichern anbietet, sonst ändert Tessera nichts.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   },
   "saveLogin": {
     "message": "Speichern"

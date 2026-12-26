@@ -365,7 +365,7 @@
     "message": "Ce navigateur n'est pas associé"
   },
   "unpairedBody": {
-    "message": "Ouvrez Tessera depuis le bouton de la barre d'outils pour l'associer."
+    "message": "Connectez-le et vos identifiants apparaîtront ici."
   },
   "outdatedTitle": {
     "message": "Tessera doit être mis à jour"
@@ -446,6 +446,58 @@
   },
   "connectedBody": {
     "message": "Cliquez dans un champ de connexion sur n’importe quel site et Tessera propose vos identifiants. Vous pouvez fermer cette page."
+  },
+  "aloneTitle": {
+    "message": "Encore une étape"
+  },
+  "aloneBody": {
+    "message": "$VALUE$ propose aussi d’enregistrer les mots de passe, et ses suggestions cachent celles de Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneYes": {
+    "message": "Utiliser seulement Tessera"
+  },
+  "aloneDone": {
+    "message": "$VALUE$ ne propose plus d’enregistrer les mots de passe. Ceux qu’il contient y restent, et Tessera peut les importer.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBlocked": {
+    "message": "Votre organisation ou une autre extension contrôle l’enregistrement des mots de passe dans $VALUE$, qui continue donc à le proposer.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneRow": {
+    "message": "Les suggestions de $VALUE$ cachent celles de Tessera.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneGo": {
+    "message": "Changer cela"
+  },
+  "connect": {
+    "message": "Connecter"
+  },
+  "aloneAsks": {
+    "message": "$VALUE$ demande ensuite l’accès aux paramètres de confidentialité. Cela concerne seulement ce que $VALUE$ propose d’enregistrer, Tessera ne change rien d’autre.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   },
   "saveLogin": {
     "message": "Enregistrer"

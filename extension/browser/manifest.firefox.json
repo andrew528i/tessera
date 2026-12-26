@@ -117,6 +117,9 @@
     "clipboardRead",
     "clipboardWrite"
   ],
+  "optional_permissions": [
+    "privacy"
+  ],
   "host_permissions": [
     "http://*/*",
     "https://*/*"

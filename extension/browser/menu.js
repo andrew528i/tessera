@@ -22,6 +22,9 @@ function show(state, value) {
   menu.enter &&= state === "loading";
   node("list").hidden = true;
   showState(state, value);
+  if (state === "unpaired") {
+    offerConnect(node("state"), () => extension.runtime.sendMessage({ op: "menu-connect", token }));
+  }
   report();
 }
 

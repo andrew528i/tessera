@@ -21,6 +21,7 @@ const STATES = {
   not_running: ["alert", "notRunningTitle", "notRunningBody", true],
   missing: ["alert", "missingTitle", "missingBody", true],
   outdated: ["alert", "outdatedTitle", "outdatedBody"],
+  alone: ["key", "aloneTitle", "aloneBody"],
   connected: ["check", "connectedTitle", "connectedBody"],
   busy: ["clock", "busyTitle", "busyBody"],
   unpaired: ["lock", "unpairedTitle", "unpairedBody"],
@@ -151,6 +152,15 @@ function offerUnlock(area, unlock) {
   });
   area.append(button, hint);
   return button;
+}
+
+function offerConnect(area, connect) {
+  const button = element("button", "primary", text("connect"));
+  button.type = "button";
+  button.id = "unlock";
+  button.run = connect;
+  button.addEventListener("click", (event) => event.isTrusted && button.run());
+  area.append(button);
 }
 
 const CARD_VALUES = [

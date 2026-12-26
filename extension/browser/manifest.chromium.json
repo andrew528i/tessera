@@ -103,6 +103,9 @@
     "clipboardWrite",
     "offscreen"
   ],
+  "optional_permissions": [
+    "privacy"
+  ],
   "host_permissions": [
     "http://*/*",
     "https://*/*"

@@ -227,11 +227,26 @@
     state.elements = elements;
     state.known = new Map(state.planned.filter((plan) => elements[plan.index]).map((plan) => [elements[plan.index], plan]));
     state.offers = new Map([...state.known].filter(([, plan]) => plan.offer));
+    for (const [element, plan] of state.offers) {
+      if (!plan.explains && element.localName === "input") {
+        hush(element);
+      }
+    }
     for (const [element, plan] of state.known) {
       if (before.has(element) && before.get(element).role !== plan.role) {
         [presented, dismissed, globalThis.tesseraTypedFields, globalThis.tesseraFilledFields].forEach((fields) => fields?.delete(element));
       }
     }
+  }
+
+  function hush(field) {
+    const own = field.getAttribute("autocomplete") ?? "";
+    if (own === "off" || /webauthn/i.test(own)) {
+      return;
+    }
+    globalThis.tesseraCompletes ??= new WeakMap();
+    globalThis.tesseraCompletes.set(field, own);
+    field.setAttribute("autocomplete", "off");
   }
 
   function refresh() {
@@ -749,7 +764,7 @@
     const inputs = tesseraPage("elements");
     const values = inputs.map((field) => (field.localName === "input" && (!root || root.contains(field)) ? field.value.slice(0, 1024) : ""));
     const again = values.length === sent.values.length && values.every((value, index) => value === sent.values[index]);
-    const password = inputs.findLast((field, index) => values[index] && (field.type === "password" || /password/i.test(field.autocomplete)));
+    const password = inputs.findLast((field, index) => values[index] && (field.type === "password" || /password/i.test(page.form.fields[inputs.indexOf(field)]?.autocomplete)));
     if (!values.some(Boolean) || !page.form.fields.length || (again && (sure || !password))) {
       return;
     }

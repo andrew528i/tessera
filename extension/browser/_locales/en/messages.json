@@ -365,7 +365,7 @@
     "message": "This browser is not paired"
   },
   "unpairedBody": {
-    "message": "Open Tessera from the toolbar button to pair it."
+    "message": "Connect it, and your logins appear here."
   },
   "outdatedTitle": {
     "message": "Tessera needs an update"
@@ -446,6 +446,58 @@
   },
   "connectedBody": {
     "message": "Click into a sign-in field on any website and Tessera offers your logins. You can close this page."
+  },
+  "aloneTitle": {
+    "message": "One more step"
+  },
+  "aloneBody": {
+    "message": "$VALUE$ also offers to save passwords, and its suggestions cover Tessera’s.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneYes": {
+    "message": "Let Tessera do it alone"
+  },
+  "aloneDone": {
+    "message": "$VALUE$ no longer offers to save passwords. The ones it has stay there, and Tessera can import them.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneBlocked": {
+    "message": "Your organisation or another extension controls how $VALUE$ saves passwords, so it goes on offering it.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneRow": {
+    "message": "$VALUE$’s own suggestions cover Tessera’s.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "aloneGo": {
+    "message": "Change this"
+  },
+  "connect": {
+    "message": "Connect"
+  },
+  "aloneAsks": {
+    "message": "$VALUE$ then asks about privacy settings. It is only about what $VALUE$ offers to save, Tessera changes nothing else.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   },
   "saveLogin": {
     "message": "Save"

@@ -626,8 +626,8 @@
     </message>
     <message>
         <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>The extension is there. Open it from the browser’s toolbar to connect it.</source>
-        <translation>Расширение установлено. Откройте его на панели браузера, чтобы подключить браузер.</translation>
+        <source>The extension is there. Click the puzzle piece in the browser’s toolbar and open Tessera to connect.</source>
+        <translation>Расширение установлено. Нажмите на кусочек пазла на панели браузера и откройте Tessera, чтобы подключить браузер.</translation>
     </message>
     <message>
         <location filename="../qml/BrowsersPage.qml" line="+1"/>
@@ -5079,8 +5079,8 @@
         <translation>Подключите браузер</translation>
     </message>
     <message>
-        <source>The Tessera extension is in %1. Open it from the browser’s toolbar to connect it.</source>
-        <translation>Расширение Tessera есть в %1. Откройте его с панели инструментов браузера, чтобы подключить.</translation>
+        <source>The Tessera extension is in %1. Click the puzzle piece in the browser’s toolbar and open Tessera to connect.</source>
+        <translation>Расширение Tessera есть в %1. Нажмите на кусочек пазла на панели браузера и откройте Tessera, чтобы подключить браузер.</translation>
     </message>
     <message>
         <source>Connect</source>

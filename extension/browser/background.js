@@ -682,6 +682,17 @@ async function menuState(message, sender) {
   return menu && menu.token === message.token ? ask({ op: "state" }) : null;
 }
 
+function openWelcome() {
+  return extension.tabs.create({ url: extension.runtime.getURL("welcome.html") }).catch(() => {});
+}
+
+async function menuConnect(message, sender) {
+  const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
+  if (menu && menu.token === message.token) {
+    await openWelcome();
+  }
+}
+
 async function menuUnlock(message, sender) {
   const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
   if (!menu || menu.token !== message.token) {
@@ -730,6 +741,8 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
         return menuState(message, sender);
       case "menu-unlock":
         return menuUnlock(message, sender);
+      case "menu-connect":
+        return menuConnect(message, sender);
       case "menu-size":
         return menuSize(message, sender);
       case "menu-highlight":
@@ -824,6 +837,6 @@ extension.runtime.onUpdateAvailable.addListener(async () => {
 
 extension.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === "install") {
-    extension.tabs.create({ url: extension.runtime.getURL("welcome.html") }).catch(() => {});
+    openWelcome();
   }
 });

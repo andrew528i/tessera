@@ -626,8 +626,8 @@
     </message>
     <message>
         <location filename="../qml/BrowsersPage.qml" line="+1"/>
-        <source>The extension is there. Open it from the browser’s toolbar to connect it.</source>
-        <translation>拡張機能は入っています。ブラウザのツールバーから開いて接続してください。</translation>
+        <source>The extension is there. Click the puzzle piece in the browser’s toolbar and open Tessera to connect.</source>
+        <translation>拡張機能は入っています。ブラウザのツールバーのパズルのピースをクリックし、Tessera を開いて接続してください。</translation>
     </message>
     <message>
         <location filename="../qml/BrowsersPage.qml" line="+1"/>
@@ -5069,8 +5069,8 @@
         <translation>ブラウザを接続</translation>
     </message>
     <message>
-        <source>The Tessera extension is in %1. Open it from the browser’s toolbar to connect it.</source>
-        <translation>Tessera 拡張機能は %1 にあります。ブラウザのツールバーから開くと接続できます。</translation>
+        <source>The Tessera extension is in %1. Click the puzzle piece in the browser’s toolbar and open Tessera to connect.</source>
+        <translation>Tessera 拡張機能は %1 にあります。ブラウザのツールバーのパズルのピースをクリックし、Tessera を開くと接続できます。</translation>
     </message>
     <message>
         <source>Connect</source>

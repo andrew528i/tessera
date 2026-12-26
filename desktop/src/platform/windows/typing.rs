@@ -370,7 +370,8 @@ fn press(character: char, window: HWND, latin_places: bool, keys_only: bool) -> 
         send(&strokes(key, held, layout))?;
         return send(&strokes(VK_SPACE, 0, layout)).map(|()| Some(VK_SPACE));
     }
-    match stroke(character, layout, caps) {
+    let stroke = if target::hides_layout(window) && !matches!(character, '\n' | '\t') { Stroke::Text(character) } else { stroke(character, layout, caps) };
+    match stroke {
         Stroke::Key { key, held } => send(&strokes(key, held, layout)).map(|()| Some(key)),
         Stroke::Text(character) => {
             let mut units = [0u16; 2];

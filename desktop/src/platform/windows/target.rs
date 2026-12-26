@@ -17,6 +17,8 @@ const TAKE_TEXT: [&str; 23] = [
     "qt", "richedit", "saluframe", "scintilla", "sunawt", "windows.ui", "windowsforms10.combobox", "windowsforms10.edit", "windowsforms10.richedit", "wxwindow",
 ];
 
+const CONSOLE: &str = "ConsoleWindowClass";
+
 static LAST: Mutex<Option<Window>> = Mutex::new(None);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,6 +72,10 @@ fn class(window: HWND) -> String {
     let mut name = [0u16; 256];
     let length = unsafe { GetClassNameW(window, name.as_mut_ptr(), name.len() as i32) };
     String::from_utf16_lossy(&name[..usize::try_from(length).unwrap_or(0)])
+}
+
+pub fn hides_layout(window: HWND) -> bool {
+    class(window) == CONSOLE
 }
 
 fn takes_text(class: &str) -> bool {

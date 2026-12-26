@@ -789,15 +789,13 @@ ApplicationWindow {
     function setEntries(entries, groups) {
         allEntries = entries.map(entry => Object.assign({ "sites": entry.site || "", "iconQuality": 0, "tags": "" }, entry))
         rebuildTags()
-        const groupPaths = groups !== undefined ? groups : availableGroups.map(
-            group => group.split(" / ").join("/"))
+        const groupPaths = groups !== undefined ? groups : availableGroups
         rebuildGroups(groupPaths)
-        groupChoices = groupPaths.map(path => path.split("/").join(" / "))
+        groupChoices = groupPaths
         groupManager.setGroups(groupPaths.map(path => {
             let count = 0
             for (const entry of allEntries) {
-                const entryGroup = entry.group.split(" / ").join("/")
-                if (entryGroup === path || entryGroup.startsWith(path + "/")) {
+                if (Groups.within(entry.group, path)) {
                     count += 1
                 }
             }
@@ -988,8 +986,7 @@ ApplicationWindow {
         const groupEntries = currentGroup === ungrouped
             ? allEntries.filter(entry => !entry.group)
             : currentGroup
-            ? allEntries.filter(entry => entry.group === currentGroup
-                || entry.group.startsWith(currentGroup + " / ")) : allEntries
+            ? allEntries.filter(entry => Groups.within(entry.group, currentGroup)) : allEntries
         const tagged = currentTag ? groupEntries.filter(entry => entry.tags.split(",").indexOf(currentTag) >= 0) : groupEntries
         const filtered = ranked(tagged, search.text, !currentGroup && !currentTag)
         let selectedIndex = 0
@@ -1195,8 +1192,7 @@ ApplicationWindow {
         importExportView.setPasswordChecked(ok, message)
     }
 
-    function showGroupDelete(path, count) {
-        const name = path.split("/").join(" / ")
+    function showGroupDelete(name, count) {
         groupDeleteDialog.openFor(name, count, groupChoices.filter(choice => choice !== name))
     }
 

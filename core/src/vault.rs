@@ -2002,7 +2002,7 @@ impl Vault {
     }
 
     pub fn restore_group(&mut self, name: &str, ids: &[Id]) -> Result<Id> {
-        let name = self.group_name(name, None)?;
+        let name = self.free_group_name(name, None)?;
         let mut taken = self.identities()?;
         self.write(|batch| {
             let mut group = batch.insert(Kind::Group)?;
@@ -3578,12 +3578,16 @@ impl Vault {
     }
 
     fn group_name(&mut self, name: &str, except: Option<Id>) -> Result<String> {
+        if name.contains('/') {
+            return Err(invalid("group names cannot contain /"));
+        }
+        self.free_group_name(name, except)
+    }
+
+    fn free_group_name(&mut self, name: &str, except: Option<Id>) -> Result<String> {
         let name = name.trim();
         if name.is_empty() {
             return Err(invalid("the group needs a name"));
-        }
-        if name.contains('/') {
-            return Err(invalid("group names cannot contain /"));
         }
         if name.chars().count() > MAX_GROUP_NAME {
             return Err(invalid(format!("group names are limited to {MAX_GROUP_NAME} characters")));

@@ -346,7 +346,7 @@ Item {
                         iconName: "copy"
                         text: confirmed ? qsTr("Copied") : qsTr("Copy link")
                         onClicked: {
-                            page.main.api.copyValue(page.join.link, qsTr("Copied"), 0, true)
+                            page.main.copyPairingLink(page.join.link, page.join.expires)
                             confirm()
                         }
                     }

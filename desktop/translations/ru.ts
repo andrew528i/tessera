@@ -3500,11 +3500,6 @@
         <translation>Отменить импорт</translation>
     </message>
     <message>
-        <location line="-87" />
-        <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
-        <translation>Всё в хранилище, включая вложения и прежние версии. Зашифровано вашим мастер-паролем.</translation>
-    </message>
-    <message>
         <location line="+25" />
         <source>Enter your master password to export.</source>
         <translation>Введите мастер-пароль, чтобы экспортировать.</translation>
@@ -3667,6 +3662,18 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: выберите файл для импорта</translation>
+    </message>
+    <message>
+        <source>Have attached files that are not imported, keep the old file: %1</source>
+        <translation>С вложенными файлами, которые не импортируются, сохраните старый файл: %1</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including earlier versions.</source>
+        <translation>Экспорт зашифрован вашим мастер-паролем и содержит всё из хранилища, включая прежние версии.</translation>
+    </message>
+    <message>
+        <source>Everything in the vault, including earlier versions. Encrypted with your master password.</source>
+        <translation>Всё в хранилище, включая прежние версии. Зашифровано вашим мастер-паролем.</translation>
     </message>
     <message>
         <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
@@ -4331,6 +4338,10 @@
     <message>
         <source>Try again</source>
         <translation>Попробовать ещё раз</translation>
+    </message>
+    <message>
+        <source>Link copied. Use it before %1, then it is cleared from the clipboard.</source>
+        <translation>Ссылка скопирована. Используйте её до %1, потом она удалится из буфера обмена.</translation>
     </message>
 </context>
 <context>
@@ -5898,6 +5909,10 @@
     <message>
         <source>This desktop keeps the Super key for its menu, so the shortcut may not open Tessera. Choose one without Super.</source>
         <translation>Эта среда рабочего стола использует клавишу Super для своего меню, поэтому это сочетание может не открыть Tessera. Выберите сочетание без Super.</translation>
+    </message>
+    <message>
+        <source>Cinnamon keeps the Super key for its menu, so this shortcut may not open Tessera. Choose one without Super.</source>
+        <translation>Cinnamon использует клавишу Super для своего меню, поэтому это сочетание может не открыть Tessera. Выберите сочетание без Super.</translation>
     </message>
 </context>
 <context>
@@ -8140,6 +8155,22 @@
     <message>
         <source>The website could not be opened. Check that a browser is installed.</source>
         <translation>Не удалось открыть сайт. Проверьте, установлен ли браузер.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the system settings, or enter the setup key from the website.</source>
+        <translation>Tessera не получила доступ к экрану. Разрешите Tessera снимки экрана в настройках системы или введите ключ настройки с сайта.</translation>
+    </message>
+    <message>
+        <source>No QR code was found in the selected area.</source>
+        <translation>В выбранной области QR-код не найден.</translation>
+    </message>
+    <message>
+        <source>No QR code was found. Put the code where it can be seen on the screen, then scan again.</source>
+        <translation>QR-код не найден. Расположите код так, чтобы он был виден на экране, и отсканируйте ещё раз.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the KDE System Settings under Application Permissions, or enter the setup key from the website.</source>
+        <translation>Tessera не получила доступ к экрану. Разрешите Tessera снимки экрана в Параметрах системы KDE в разделе «Права доступа приложений» или введите ключ настройки с сайта.</translation>
     </message>
 </context>
 <context>

@@ -34,6 +34,7 @@ const SEARCHES_KEPT: usize = 8;
 const TOTP_MARGIN: f64 = 4.0;
 const TYPING_DELAY: Duration = Duration::from_millis(200);
 const CAPTURE_DELAY: Duration = Duration::from_millis(200);
+const LINK_LIFETIME: Duration = Duration::from_secs(300);
 const TYPING_STATUS: &str = "Typing in progress…";
 
 pub type Reply = Box<dyn FnOnce(&mut Controller) + Send>;
@@ -822,6 +823,15 @@ impl Controller {
         }
     }
 
+    pub fn copy_link(&mut self, link: Zeroizing<String>, message: String, valid_until: f64) {
+        if link.is_empty() {
+            return;
+        }
+        let left = (valid_until - self.clock.wall()).clamp(1.0, LINK_LIFETIME.as_secs_f64());
+        self.copy_for(link, Duration::from_secs_f64(left));
+        self.ui(Update::Status(message));
+    }
+
     pub fn clear_clipboard(&mut self) {
         self.clipboard_generation += 1;
         if let Some(value) = self.clipboard_value.take() {
@@ -1116,8 +1126,13 @@ impl Controller {
             move || -> Outcome<Details> {
                 let (fields, attachments) = if silent { (Vec::new(), Vec::new()) } else { client.details(&asked)? };
                 let started = epoch();
-                let totp = if has_totp { client.value(&asked, "totp")? } else { Zeroizing::new(String::new()) };
-                Ok((fields, attachments, totp, if has_totp { next_period(started, period) } else { 0.0 }))
+                let totp = match has_totp.then(|| client.value(&asked, "totp")) {
+                    Some(Err(failure)) if failure.raw() == GONE => Zeroizing::new(String::new()),
+                    Some(code) => code?,
+                    None => Zeroizing::new(String::new()),
+                };
+                let valid_until = if totp.is_empty() { 0.0 } else { next_period(started, period) };
+                Ok((fields, attachments, totp, valid_until))
             },
             move |controller, loaded| controller.details_answered(token, path, silent, loaded),
         );
@@ -1211,6 +1226,9 @@ impl Controller {
         };
         self.ui(Update::Loading(true));
         self.hide("a QR code is read from the screen");
+        if self.qr_editor == "main" {
+            self.ui(Update::MainHide);
+        }
         self.work(
             || {
                 thread::sleep(CAPTURE_DELAY);
@@ -3588,15 +3606,20 @@ impl Controller {
         if value.is_empty() {
             return;
         }
-        self.effects.push(Effect::Copy { value: value.clone() });
-        self.clipboard_generation += 1;
-        if !secret {
-            self.clipboard_value = None;
+        if secret {
+            self.copy_for(value, Duration::from_secs(u64::from(self.settings.clipboard_seconds.max(1))));
             return;
         }
+        self.effects.push(Effect::Copy { value });
+        self.clipboard_generation += 1;
+        self.clipboard_value = None;
+    }
+
+    fn copy_for(&mut self, value: Zeroizing<String>, lifetime: Duration) {
+        self.effects.push(Effect::Copy { value: value.clone() });
+        self.clipboard_generation += 1;
         self.clipboard_value = Some(value);
         let generation = self.clipboard_generation;
-        let lifetime = Duration::from_secs(u64::from(self.settings.clipboard_seconds.max(1)));
         self.later(lifetime, move |controller| {
             if generation == controller.clipboard_generation {
                 controller.clear_clipboard();
@@ -3718,6 +3741,9 @@ impl Controller {
         let path = std::mem::take(&mut self.qr_path);
         let site = std::mem::take(&mut self.qr_site);
         let old = std::mem::take(&mut self.qr_old);
+        if editor == "main" && self.main.visible {
+            self.ui(Update::MainShow(self.main.section.clone()));
+        }
         let still_open = match editor.as_str() {
             "main" => self.editor_main.as_deref() == Some(path.as_str()),
             "quick" => self.editor_quick.as_deref() == Some(path.as_str()),
@@ -4950,6 +4976,18 @@ mod tests {
     }
 
     #[test]
+    fn a_join_link_stays_in_the_clipboard_as_long_as_it_works() {
+        for (left, expected) in [(120.0, 120), (4000.0, 300), (-5.0, 1)] {
+            let mut fixture = Fixture::offline();
+            fixture.controller.settings.clipboard_seconds = 15;
+            fixture.controller.copy_link(secret("tessera://pair"), "Link copied.".into(), NOW + left);
+            let effects = fixture.controller.take_effects();
+            let delays: Vec<u64> = effects.iter().filter_map(|effect| if let Effect::Later(delay, _) = effect { Some(delay.as_secs()) } else { None }).collect();
+            assert_eq!((copies(&effects), delays), (vec!["tessera://pair".to_owned()], vec![expected]));
+        }
+    }
+
+    #[test]
     fn the_clipboard_is_cleared_once_and_never_by_an_older_timer() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
@@ -5487,7 +5525,7 @@ mod tests {
         assert!(controller.take_effects().is_empty(), "only an open editor scans the screen");
         controller.capture_editor_totp("main".into(), "/Work/GitHub".into(), "GitHub".into(), String::new());
         let effects = controller.take_effects();
-        assert_eq!(updates(&effects), ["loading true", "hide"]);
+        assert_eq!(updates(&effects), ["loading true", "hide", "main hide"], "the window does not cover the code");
         assert!(controller.editor_qr_active);
         controller.capture_editor_totp("main".into(), "/Work/GitHub".into(), "GitHub".into(), String::new());
         assert!(controller.take_effects().is_empty(), "one capture at a time");
@@ -5497,6 +5535,24 @@ mod tests {
         let shown = updates(&controller.take_effects());
         assert_eq!(shown, [format!("editor totp main /Work/GitHub {uri} false")], "the editor saves or explains, no review prompt from here");
         assert!(shown.iter().all(|update| !update.contains("quick")));
+        controller.note_editor("quick".into(), false, String::new());
+        controller.note_editor("main".into(), false, String::new());
+    }
+
+    #[test]
+    fn the_main_window_comes_back_after_reading_the_screen() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.main.visible = true;
+        controller.main.section = "passwords".into();
+        controller.note_editor("main".into(), true, "/Work/GitHub".into());
+        controller.capture_editor_totp("main".into(), "/Work/GitHub".into(), "GitHub".into(), String::new());
+        controller.take_effects();
+        controller.editor_totp_captured(controller.editor_qr_generation, Err("No QR code was found.".into()));
+        assert_eq!(updates(&controller.take_effects()), ["main passwords", "error No QR code was found."]);
+        controller.note_editor("quick".into(), true, "/Work/GitHub".into());
+        controller.capture_editor_totp("quick".into(), "/Work/GitHub".into(), "GitHub".into(), String::new());
+        assert_eq!(updates(&controller.take_effects()), ["loading true", "hide"], "the quick window leaves the main one alone");
         controller.note_editor("quick".into(), false, String::new());
         controller.note_editor("main".into(), false, String::new());
     }
@@ -5966,6 +6022,18 @@ mod tests {
         let events = updates(&fixture.settle());
         assert!(events.iter().any(|event| event == "editor "), "{events:?}");
         assert!(!events.iter().any(|event| event.starts_with("error")), "{events:?}");
+    }
+
+    #[test]
+    fn details_open_when_the_code_was_removed_a_moment_ago() {
+        let mut fixture = Fixture::unlocked();
+        let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me" } })).unwrap();
+        for silent in [false, true] {
+            fixture.controller.load_details(path.clone(), true, silent, 30);
+            let events = updates(&fixture.settle());
+            assert!(!events.iter().any(|event| event.contains(GONE)), "{events:?}");
+            assert!(events.iter().any(|event| event.starts_with("details")), "{events:?}");
+        }
     }
 
     #[test]

@@ -3492,11 +3492,6 @@
         <translation>インポートを元に戻す</translation>
     </message>
     <message>
-        <location line="-87" />
-        <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
-        <translation>添付ファイルや以前のバージョンも含め、保管庫内のすべてです。マスター パスワードで暗号化されます。</translation>
-    </message>
-    <message>
         <location line="+25" />
         <source>Enter your master password to export.</source>
         <translation>エクスポートするにはマスター パスワードを入力してください。</translation>
@@ -3659,6 +3654,18 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: インポートするファイルを選択</translation>
+    </message>
+    <message>
+        <source>Have attached files that are not imported, keep the old file: %1</source>
+        <translation>添付ファイルはインポートされません。元のファイルを保管してください: %1</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including earlier versions.</source>
+        <translation>エクスポートはマスターパスワードで暗号化され、以前のバージョンを含む保管庫のすべてが含まれます。</translation>
+    </message>
+    <message>
+        <source>Everything in the vault, including earlier versions. Encrypted with your master password.</source>
+        <translation>以前のバージョンを含む、保管庫のすべて。マスターパスワードで暗号化されます。</translation>
     </message>
     <message>
         <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
@@ -4323,6 +4330,10 @@
     <message>
         <source>Try again</source>
         <translation>再試行</translation>
+    </message>
+    <message>
+        <source>Link copied. Use it before %1, then it is cleared from the clipboard.</source>
+        <translation>リンクをコピーしました。%1 までに使用してください。その後クリップボードから消去されます。</translation>
     </message>
 </context>
 <context>
@@ -5888,6 +5899,10 @@
     <message>
         <source>This desktop keeps the Super key for its menu, so the shortcut may not open Tessera. Choose one without Super.</source>
         <translation>このデスクトップは Super キーをメニューに使うため、このショートカットでは Tessera が開かないことがあります。Super を含まないものを選んでください。</translation>
+    </message>
+    <message>
+        <source>Cinnamon keeps the Super key for its menu, so this shortcut may not open Tessera. Choose one without Super.</source>
+        <translation>Cinnamon は Super キーをメニューに使うため、このショートカットでは Tessera が開かないことがあります。Super を含まないものを選んでください。</translation>
     </message>
 </context>
 <context>
@@ -8128,6 +8143,22 @@
     <message>
         <source>The website could not be opened. Check that a browser is installed.</source>
         <translation>ウェブサイトを開けませんでした。ブラウザがインストールされているか確認してください。</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the system settings, or enter the setup key from the website.</source>
+        <translation>Tessera による画面の読み取りが許可されませんでした。システム設定で Tessera のスクリーンショットを許可するか、ウェブサイトのセットアップキーを入力してください。</translation>
+    </message>
+    <message>
+        <source>No QR code was found in the selected area.</source>
+        <translation>選択した範囲に QR コードが見つかりませんでした。</translation>
+    </message>
+    <message>
+        <source>No QR code was found. Put the code where it can be seen on the screen, then scan again.</source>
+        <translation>QR コードが見つかりませんでした。コードを画面上で見える位置に置いて、もう一度スキャンしてください。</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the KDE System Settings under Application Permissions, or enter the setup key from the website.</source>
+        <translation>Tessera による画面の読み取りが許可されませんでした。KDE のシステム設定の「アプリケーションの権限」で Tessera のスクリーンショットを許可するか、ウェブサイトのセットアップキーを入力してください。</translation>
     </message>
 </context>
 <context>

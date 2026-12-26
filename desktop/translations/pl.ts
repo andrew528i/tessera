@@ -3500,11 +3500,6 @@
         <translation>Cofnij import</translation>
     </message>
     <message>
-        <location line="-87" />
-        <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
-        <translation>Wszystko w sejfie, łącznie z załącznikami i wcześniejszymi wersjami. Zaszyfrowane Twoim hasłem głównym.</translation>
-    </message>
-    <message>
         <location line="+25" />
         <source>Enter your master password to export.</source>
         <translation>Wpisz hasło główne, aby wyeksportować.</translation>
@@ -3667,6 +3662,18 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: wybierz plik do zaimportowania</translation>
+    </message>
+    <message>
+        <source>Have attached files that are not imported, keep the old file: %1</source>
+        <translation>Mają załączniki, które nie zostaną zaimportowane, zachowaj stary plik: %1</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including earlier versions.</source>
+        <translation>Eksport jest zaszyfrowany hasłem głównym i zawiera wszystko, co jest w sejfie, także wcześniejsze wersje.</translation>
+    </message>
+    <message>
+        <source>Everything in the vault, including earlier versions. Encrypted with your master password.</source>
+        <translation>Wszystko, co jest w sejfie, także wcześniejsze wersje. Zaszyfrowane hasłem głównym.</translation>
     </message>
     <message>
         <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
@@ -4331,6 +4338,10 @@
     <message>
         <source>Try again</source>
         <translation>Spróbuj ponownie</translation>
+    </message>
+    <message>
+        <source>Link copied. Use it before %1, then it is cleared from the clipboard.</source>
+        <translation>Skopiowano link. Użyj go przed %1, potem zostanie usunięty ze schowka.</translation>
     </message>
 </context>
 <context>
@@ -5898,6 +5909,10 @@
     <message>
         <source>This desktop keeps the Super key for its menu, so the shortcut may not open Tessera. Choose one without Super.</source>
         <translation>To środowisko używa klawisza Super do swojego menu, więc ten skrót może nie otwierać Tessera. Wybierz skrót bez Super.</translation>
+    </message>
+    <message>
+        <source>Cinnamon keeps the Super key for its menu, so this shortcut may not open Tessera. Choose one without Super.</source>
+        <translation>Cinnamon używa klawisza Super do swojego menu, więc ten skrót może nie otwierać Tessera. Wybierz skrót bez Super.</translation>
     </message>
 </context>
 <context>
@@ -8140,6 +8155,22 @@
     <message>
         <source>The website could not be opened. Check that a browser is installed.</source>
         <translation>Nie udało się otworzyć strony. Sprawdź, czy jest zainstalowana przeglądarka.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the system settings, or enter the setup key from the website.</source>
+        <translation>Tessera nie otrzymała zgody na odczyt ekranu. Zezwól Tessera na zrzuty ekranu w ustawieniach systemu albo wpisz klucz konfiguracji ze strony.</translation>
+    </message>
+    <message>
+        <source>No QR code was found in the selected area.</source>
+        <translation>W zaznaczonym obszarze nie znaleziono kodu QR.</translation>
+    </message>
+    <message>
+        <source>No QR code was found. Put the code where it can be seen on the screen, then scan again.</source>
+        <translation>Nie znaleziono kodu QR. Umieść kod tak, aby był widoczny na ekranie, i zeskanuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Tessera was not allowed to read the screen. Allow screenshots for Tessera in the KDE System Settings under Application Permissions, or enter the setup key from the website.</source>
+        <translation>Tessera nie otrzymała zgody na odczyt ekranu. Zezwól Tessera na zrzuty ekranu w Ustawieniach systemowych KDE w sekcji „Uprawnienia aplikacji” albo wpisz klucz konfiguracji ze strony.</translation>
     </message>
 </context>
 <context>

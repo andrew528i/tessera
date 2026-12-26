@@ -240,7 +240,7 @@ Rectangle {
         fieldProblem: (name, value) => main.api ? main.api.fieldProblem(name, value) : ""
         canTrash: true
         sshKeys: main.api.sshKeys
-        groups: main.groupPaths.map(path => path.split("/").join(" / "))
+        groups: main.groupPaths
         maxCardsHeight: height
         onEdited: {}
         onSaveRequested: function(request) { main.api.saveEntryFrom("main", JSON.stringify(request)) }

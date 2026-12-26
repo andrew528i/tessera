@@ -7,7 +7,7 @@ use tessera_core::crypto::KdfParams;
 use tessera_core::import::{self, Draft, Format, Lost, Parsed, Unlock, Warning};
 use tessera_core::item::field;
 use tessera_core::vault::{ConflictChoice, ImportChoices, Placement, RowStatus, UndoPreview};
-use tessera_core::{Change, Error, Id, Kind, Vault};
+use tessera_core::{Change, Error, GroupTarget, Id, Kind, Vault};
 
 const WORD: &[u8] = b"probe-pass";
 const VAULT_WORD: &[u8] = b"correct horse battery";
@@ -2265,6 +2265,53 @@ fn firefox_profile_fixture(directory: &std::path::Path) {
 fn chrome_profile_fixture(directory: &std::path::Path) {
     std::fs::create_dir_all(directory).unwrap();
     std::fs::write(directory.join("Login Data"), b"").unwrap();
+}
+
+#[test]
+fn folders_inside_folders_become_one_group_that_can_be_deleted_and_brought_back() {
+    let bitwarden = r#"{"encrypted":false,"folders":[{"id":"1","name":"Work/Servers/Berlin"},{"id":"2","name":"Work"}],"items":[
+        {"id":"a","folderId":"1","type":1,"name":"Rack","login":{"username":"root","password":"deep-secret-1"}},
+        {"id":"b","folderId":"2","type":1,"name":"Desk","login":{"username":"me","password":"deep-secret-2"}}]}"#;
+    let cases: [(Format, &[u8], Option<&[u8]>, &str, &str); 2] =
+        [(Format::BitwardenJson, bitwarden.as_bytes(), None, "Rack", "Work / Servers / Berlin"), (Format::Kdbx, KDBX, Some(WORD), "Server", "Work / Servers")];
+    for (format, bytes, password, title, expected) in cases {
+        let parsed = import::read(format, bytes, Some(&unlock(password, None))).unwrap();
+        let (_dir, mut vault) = new_vault();
+        vault.import_drafts(&parsed, &Placement::KeepFolders, "desk", NOW).unwrap();
+        let group = vault.groups().unwrap().into_iter().find(|group| group.name == expected).unwrap_or_else(|| panic!("{expected}"));
+        let entry = vault.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some(title)).unwrap().id;
+        vault.update(entry, &[Change::set(field::USERNAME, "edited")]).unwrap();
+        vault.move_to(entry, None).unwrap();
+        vault.move_to(entry, Some(group.id)).unwrap();
+        assert_eq!(vault.delete_group(group.id, GroupTarget::Trash).unwrap(), 1);
+        vault.restore_group(expected, &[entry]).unwrap();
+        assert!(vault.groups().unwrap().iter().any(|group| group.name == expected), "{expected}");
+        assert!(vault.create_group("New/Folder").is_err(), "a typed name stays without /");
+    }
+}
+
+#[cfg(not(windows))]
+#[test]
+fn a_new_firefox_is_found_and_folders_without_a_browser_are_not_offered() {
+    let home = TempDir::new().unwrap();
+    let root = home.path();
+    for leftover in [
+        ".var/app/org.mozilla.firefox/.mozilla/native-messaging-hosts",
+        ".var/app/io.gitlab.librewolf-community/.librewolf/native-messaging-hosts",
+        ".var/app/com.google.Chrome/config/google-chrome/NativeMessagingHosts",
+        ".var/app/org.chromium.Chromium/config/chromium/NativeMessagingHosts",
+        ".var/app/com.microsoft.Edge/config/microsoft-edge/NativeMessagingHosts",
+    ] {
+        std::fs::create_dir_all(root.join(leftover)).unwrap();
+    }
+    assert!(import::desktop_browsers_in(root).is_empty(), "KDE leaves such folders for browsers that were never installed");
+    let profile = root.join(".config/mozilla/firefox/abc.default-release");
+    firefox_profile_fixture(&profile);
+    std::fs::create_dir_all(root.join(".config/chromium")).unwrap();
+    std::fs::write(root.join(".config/chromium/Local State"), b"{}").unwrap();
+    let found = import::desktop_browsers_in(root);
+    assert_eq!(found.iter().map(|browser| browser.profile.is_some()).collect::<Vec<_>>(), [true, true]);
+    assert_eq!(found[0].profile.as_deref().map(std::path::Path::new), Some(profile.as_path()));
 }
 
 #[cfg(not(windows))]

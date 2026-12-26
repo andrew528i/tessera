@@ -387,9 +387,9 @@ ColumnLayout {
         creating = isNew
         loaded = isNew
         originalValues = ({})
-        groupOptions = [rootGroupLabel].concat(groups.map(group => group.split(" / ").join("/")))
+        groupOptions = [rootGroupLabel].concat(groups)
         groupField.creating = false
-        groupField.editText = entry.group ? entry.group.split(" / ").join("/") : rootGroupLabel
+        groupField.editText = entry.group || rootGroupLabel
         Qt.callLater(groupScroller.revealSelected)
         titleField.text = entry.title || ""
         usernameField.text = entry.username || ""
@@ -405,7 +405,7 @@ ColumnLayout {
 
     function offerGroup(group) {
         if (!groupField.touched) {
-            groupField.editText = group ? group.split(" / ").join("/") : rootGroupLabel
+            groupField.editText = group || rootGroupLabel
             markClean()
         }
     }

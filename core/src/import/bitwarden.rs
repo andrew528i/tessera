@@ -215,7 +215,11 @@ fn group_for(item: &Value, folders: &HashMap<String, String>, collections: &Hash
     if names.is_empty() {
         return None;
     }
-    Some(names.join(" / "))
+    Some(folders_apart(&names))
+}
+
+fn folders_apart(names: &[String]) -> String {
+    names.iter().flat_map(|name| name.split('/')).map(str::trim).filter(|name| !name.is_empty()).collect::<Vec<_>>().join(" / ")
 }
 
 fn parse_item(item: &Value) -> Found {
@@ -483,7 +487,7 @@ pub(super) fn csv(bytes: &[u8]) -> Result<Parsed> {
                 group_names.push(folder.trim().to_owned());
             }
         }
-        let group = (!group_names.is_empty()).then(|| group_names.join(" / "));
+        let group = (!group_names.is_empty()).then(|| folders_apart(&group_names));
         entries.push(Entry { group, found, key: None });
     }
     finish(entries, Format::BitwardenCsv)

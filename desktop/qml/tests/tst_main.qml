@@ -5135,4 +5135,20 @@ TestCase {
         settle()
         verify(!findChild(main, "settingsView").browsersOpen, "Escape leaves the browsers")
     }
+
+    function test_a_folder_inside_a_folder_is_one_group_and_its_entries_can_be_edited() {
+        const inside = Object.assign({}, entries()[0], { "title": "Server", "path": "server", "group": "Work / Servers" })
+        main.setEntries([inside], ["Work", "Work / Servers"])
+        settle()
+        compare(main.grouped.chips.map(chip => chip.label), ["All  1", "Work  1", "Work / Servers  1"])
+        main.selectEntry("server")
+        main.startEdit()
+        main.setEditorValues("server", { "username": "root", "password": "", "urls": "", "notes": "", "totp": "" }, "snap", [])
+        settle()
+        verify(named("groupChoice:Work / Servers").selected, "the group of the entry is the chosen one")
+        named("entryUsernameField").text = "admin"
+        settle()
+        press("saveEntryButton")
+        compare(JSON.parse(fake.last("saveEntry")[1]).group, "Work / Servers")
+    }
 }

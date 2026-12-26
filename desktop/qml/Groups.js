@@ -1,11 +1,14 @@
 .pragma library
 .import "Keys.js" as Shown
 
+function within(group, name) {
+    return !!group && (group === name || group.startsWith(name + " / ") || group.startsWith(name + "/"))
+}
+
 function buildGroups(entries, groupPaths, ungrouped) {
     const names = []
     const seen = {}
-    for (const path of groupPaths || []) {
-        const name = path.split("/").join(" / ")
+    for (const name of groupPaths || []) {
         if (name && !seen[name]) {
             seen[name] = true
             names.push(name)
@@ -24,7 +27,7 @@ function buildGroups(entries, groupPaths, ungrouped) {
             general += 1
         }
         for (const name of names) {
-            if (entry.group === name || (entry.group && entry.group.startsWith(name + " / "))) {
+            if (within(entry.group, name)) {
                 counts[name] = (counts[name] || 0) + 1
             }
         }
@@ -40,7 +43,7 @@ function filterEntries(entries, query, rank, group, ungrouped, tag) {
     let candidates = entries
     if (group) {
         candidates = candidates.filter(entry => group === ungrouped ? !entry.group
-            : (entry.group === group || (entry.group && entry.group.startsWith(group + " / "))))
+            : within(entry.group, group))
     }
     if (tag) {
         candidates = candidates.filter(entry => entry.tags.split(",").indexOf(tag) >= 0)

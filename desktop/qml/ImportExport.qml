@@ -16,6 +16,7 @@ ColumnLayout {
     property string source: ""
     property string filePath: ""
     property string fileName: ""
+    property int lostFiles: 0
     property var profiles: []
     property string keyFilePath: ""
     property string sourceHelpKey: ""
@@ -860,6 +861,7 @@ ColumnLayout {
         }
         clearIssue()
         preview = value
+        lostFiles = (value.warnings || []).filter(warning => warning.kind === "lost-attachments").length
         const rows = value.rows || []
         previewConflictRows = rows.filter(row => !row.in_recycle_bin && row.status && row.status.kind === "conflict")
         previewUpdateRows = rows.filter(row => !row.in_recycle_bin && row.status && row.status.kind === "update")
@@ -1113,6 +1115,10 @@ ColumnLayout {
         return [sourceTitle(source), fileName].filter(part => part.length > 0).join(" · ")
     }
 
+    function lostFilesLine(count) {
+        return count > 0 ? qsTr("Have attached files that are not imported, keep the old file: %1").arg(count) : ""
+    }
+
     function previewFates() {
         const fates = [
             [previewUpdateRows, qsTr("Change an entry you have, its old values go to History: %1")],
@@ -1121,7 +1127,7 @@ ColumnLayout {
             [previewRecycleRows, qsTr("In the recycle bin of the file, not imported: %1")],
             [preview.skipped || [], qsTr("Cannot be imported: %1")]
         ]
-        return fates.filter(fate => fate[0].length > 0).map(fate => fate[1].arg(fate[0].length)).join("\n")
+        return fates.filter(fate => fate[0].length > 0).map(fate => fate[1].arg(fate[0].length)).concat(lostFilesLine(lostFiles)).filter(line => line.length > 0).join("\n")
     }
 
     function previewSummaryText() {
@@ -1589,7 +1595,7 @@ ColumnLayout {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.")
+                text: qsTr("An export is encrypted with your master password and keeps everything in the vault, including earlier versions.")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
             }
@@ -2384,6 +2390,16 @@ ColumnLayout {
                         }
                     }
                     Label {
+                        objectName: "importLostFilesText"
+                        visible: !importExport.reportUndone && text.length > 0
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        color: theme.warningText
+                        font.pixelSize: theme.fontSmall
+                        text: importExport.lostFilesLine(importExport.lostFiles)
+                    }
+                    Label {
                         objectName: "importSkippedText"
                         visible: !importExport.reportUndone && text.length > 0
                         Layout.fillWidth: true
@@ -2472,7 +2488,7 @@ ColumnLayout {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("Everything in the vault, including attachments and earlier versions. Encrypted with your master password.")
+                text: qsTr("Everything in the vault, including earlier versions. Encrypted with your master password.")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontSmall
             }

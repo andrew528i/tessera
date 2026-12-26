@@ -3496,11 +3496,6 @@
         <translation>Deshacer importación</translation>
     </message>
     <message>
-        <location line="-87" />
-        <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
-        <translation>Todo en la bóveda, incluidos los archivos adjuntos y las versiones anteriores. Cifrado con tu contraseña maestra.</translation>
-    </message>
-    <message>
         <location line="+25" />
         <source>Enter your master password to export.</source>
         <translation>Introduce tu contraseña maestra para exportar.</translation>
@@ -3663,6 +3658,18 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: elige el archivo que quieres importar</translation>
+    </message>
+    <message>
+        <source>Have attached files that are not imported, keep the old file: %1</source>
+        <translation>Tienen archivos adjuntos que no se importan, conserva el archivo antiguo: %1</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including earlier versions.</source>
+        <translation>Una exportación se cifra con tu contraseña maestra e incluye todo lo que hay en la bóveda, también las versiones anteriores.</translation>
+    </message>
+    <message>
+        <source>Everything in the vault, including earlier versions. Encrypted with your master password.</source>
+        <translation>Todo lo que hay en la bóveda, también las versiones anteriores. Cifrado con tu contraseña maestra.</translation>
     </message>
     <message>
         <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
@@ -5893,6 +5900,10 @@
     <message>
         <source>This desktop keeps the Super key for its menu, so the shortcut may not open Tessera. Choose one without Super.</source>
         <translation>Este escritorio usa la tecla Super para su menú, así que es posible que este atajo no abra Tessera. Elige uno sin Super.</translation>
+    </message>
+    <message>
+        <source>Cinnamon keeps the Super key for its menu, so this shortcut may not open Tessera. Choose one without Super.</source>
+        <translation>Cinnamon usa la tecla Super para su menú, así que es posible que este atajo no abra Tessera. Elige uno sin Super.</translation>
     </message>
 </context>
 <context>

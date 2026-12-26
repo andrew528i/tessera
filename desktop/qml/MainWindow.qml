@@ -1255,7 +1255,7 @@ Window {
         if (!name) {
             return entries.filter(entry => !entry.group).length
         }
-        return entries.filter(entry => entry.group === name || (entry.group && entry.group.startsWith(name + " / "))).length
+        return entries.filter(entry => Groups.within(entry.group, name)).length
     }
 
     function moveCurrentGroup(delta) {
@@ -1433,7 +1433,7 @@ Window {
         chooseGroup = name
         const ticked = {}
         for (const entry of entries) {
-            if (entry.group === name || (entry.group && entry.group.startsWith(name + " / "))) {
+            if (Groups.within(entry.group, name)) {
                 ticked[entry.path] = true
             }
         }
@@ -1455,7 +1455,7 @@ Window {
         let added = 0
         let removed = 0
         for (const entry of entries) {
-            const member = entry.group === chooseGroup || (entry.group && entry.group.startsWith(chooseGroup + " / "))
+            const member = Groups.within(entry.group, chooseGroup)
             const ticked = !!chooseTicked[entry.path]
             if (ticked && !member) {
                 added += 1
@@ -1474,7 +1474,7 @@ Window {
     }
 
     function member(entry) {
-        return entry.group === chooseGroup || (entry.group && entry.group.startsWith(chooseGroup + " / "))
+        return Groups.within(entry.group, chooseGroup)
     }
 
     function saveChoose() {

@@ -809,9 +809,6 @@ impl Client {
         if title.is_empty() {
             return Err(Failure::from("Title is required"));
         }
-        if group.contains('/') {
-            return Err(Failure::from("Group names cannot contain /"));
-        }
         let single =
             [&title, &group].into_iter().chain(values.iter().filter(|(name, _)| !MULTILINE_FIELDS.contains(&name.as_str())).map(|(_, value)| value));
         if single.into_iter().any(|value| value.contains(['\n', '\r'])) {
@@ -1431,6 +1428,9 @@ impl Client {
             if !create {
                 return Err(Failure::from("The group no longer exists"));
             }
+            if name.contains('/') {
+                return Err(Failure::from("Group names cannot contain /"));
+            }
             self.call::<Value>(session, &Request::CreateGroup { name: name.to_owned() }, REQUEST_TIMEOUT)?;
             self.refresh_groups(session)?;
         }
@@ -1972,6 +1972,20 @@ mod tests {
         let entries = vault.entries();
         let slack = entries.iter().find(|entry| entry["title"] == "Slack").unwrap();
         assert_eq!((&slack["appName"], &slack["appIcon"]), (&json!("Slack Workspace"), &json!(icon)));
+    }
+
+    #[test]
+    fn an_entry_of_an_imported_folder_inside_a_folder_can_be_edited() {
+        let vault = Vault::new();
+        let path = vault.save("Server", "login", "", "", "", json!({ "username": "root" })).unwrap();
+        vault.client.restore_group("Work / Servers", std::slice::from_ref(&path)).unwrap();
+        assert_eq!(vault.client.entries().unwrap().1, ["Work / Servers"]);
+        let before = vault.client.editable(&path).unwrap();
+        vault.save("Server", "login", "Work / Servers", &path, &before.snapshot, json!({ "username": "admin" })).unwrap();
+        assert_eq!(vault.client.editable(&path).unwrap().values["username"], "admin");
+        assert_eq!(vault.client.entries().unwrap().1, ["Work / Servers"], "no second group appears");
+        let refused = vault.save("Other", "login", "New / Folder", "", "", json!({})).unwrap_err();
+        assert!(refused.message().contains("cannot contain /"));
     }
 
     #[test]

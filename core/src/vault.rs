@@ -3159,7 +3159,7 @@ impl Vault {
         let foreign: Vec<Id> = self.foreign.iter().copied().collect();
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut recovered = 0;
-        for id in foreign {
+        for &id in &foreign {
             let rows = replica::siblings(&tx, id)?;
             let mut merged = merge_rows(&self.keys, rows.clone());
             if !merged.newer.is_empty() {
@@ -3197,8 +3197,14 @@ impl Vault {
             replica::store_version(&tx, &Version { id, vector, epoch: self.keys.epoch(), blob }, None)?;
             recovered += 1;
         }
-        for (orphan, _) in &orphans {
-            replica::forget_orphan(&tx, orphan)?;
+        let mut sealed = Vec::new();
+        for id in foreign {
+            sealed.extend(merge_rows(&self.keys, replica::siblings(&tx, id)?).unreadable);
+        }
+        for (orphan, keys) in &orphans {
+            if !sealed.iter().any(|row| matches!(keys.open_item(row.id, row.epoch, &row.blob), Ok(_) | Err(Error::Newer))) {
+                replica::forget_orphan(&tx, orphan)?;
+            }
         }
         tx.commit()?;
         self.invalidate();
@@ -5366,6 +5372,46 @@ mod tests {
         }
         assert_eq!(vault.entries().unwrap().len(), 5);
         assert_eq!(vault.item(router).unwrap().value(field::PASSWORD), Some("router-secret"));
+    }
+
+    #[test]
+    fn the_lost_password_is_kept_while_an_entry_still_waits_for_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        let id = login(&mut vault, "Mail", "first");
+        let item = vault.item(id).unwrap().clone();
+        let device = vault.device().unwrap();
+        let base = vault.header().unwrap();
+        let keys = vault.keys().clone();
+        let (left, left_keys) = base.rekey(&keys, b"left", test_kdf()).unwrap();
+        let (right, right_keys) = base.rekey(&keys, b"right", test_kdf()).unwrap();
+        let left_wins = left.supersedes(&right);
+        let loser_password: &[u8] = if left_wins { b"right" } else { b"left" };
+        let (winner, loser, winner_keys, loser_keys) = if left_wins { (left, right, left_keys, right_keys) } else { (right, left, right_keys, left_keys) };
+        replica::adopt_header(&vault.db, &loser).unwrap();
+        replica::adopt_header(&vault.db, &winner).unwrap();
+        let mine = replica::siblings(&vault.db, id).unwrap()[0].vector.get(device);
+        let stamp = Stamp { millis: now_millis() + 1000, counter: 0, device: Id([5; ID_LEN]) };
+        let mut lost = item.clone();
+        lost.set(field::PASSWORD, Some("typed under the lost password".into()), true, stamp);
+        let mut future = item.clone();
+        future.format = crate::format::NEWEST_ITEM + 1;
+        for (blob, author) in [(loser_keys.seal_item(&lost).unwrap(), 5u8), (winner_keys.seal_item(&future).unwrap(), 6)] {
+            let vector = [(device, mine), (Id([author; ID_LEN]), 1)].into_iter().collect();
+            replica::store_version(&vault.db, &Version { id, vector, epoch: winner.epoch, blob }, None).unwrap();
+        }
+        let mut vault = Vault::with_keys(&path, winner_keys).unwrap();
+        assert!(vault.needs_recovery().unwrap());
+        assert_eq!(vault.recover(loser_password).unwrap(), 0, "an entry with a newer version waits for the update");
+        assert!(vault.needs_recovery().unwrap(), "what is still sealed keeps the way to open it");
+
+        let newer = replica::siblings(&vault.db, id).unwrap().into_iter().find(|row| row.vector.get(Id([6; ID_LEN])) > 0).unwrap();
+        vault.db.execute("DELETE FROM versions WHERE id = ?1 AND hash = ?2", rusqlite::params![id, newer.hash]).unwrap();
+        vault.invalidate();
+        assert_eq!(vault.recover(loser_password).unwrap(), 1);
+        assert_eq!(vault.item(id).unwrap().value(field::PASSWORD), Some("typed under the lost password"));
+        assert!(!vault.needs_recovery().unwrap());
     }
 
     #[test]

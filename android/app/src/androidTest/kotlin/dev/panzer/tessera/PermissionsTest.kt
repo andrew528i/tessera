@@ -27,9 +27,8 @@ class PermissionsTest {
 
     @Test
     fun aKnownPermissionThatIsNotGrantedIsAskedFor() {
-        val revoked = Manifest.permission.CAMERA
-        instrumentation.uiAutomation.revokeRuntimePermission(context.packageName, revoked)
-        assertEquals(listOf(revoked), Permissions.missing(context, revoked, "android.permission.NOT_A_REAL_PERMISSION"))
+        val never = Manifest.permission.READ_CONTACTS
+        assertEquals(listOf(never), Permissions.missing(context, never, "android.permission.NOT_A_REAL_PERMISSION"))
     }
 
     @Test

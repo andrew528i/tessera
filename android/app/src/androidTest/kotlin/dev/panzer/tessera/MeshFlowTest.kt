@@ -120,7 +120,7 @@ class MeshFlowTest {
             app.vault.removeDevice(added.fingerprint)
             val refused = spare.sync(listOf(target))
             assertEquals(0u, refused.peers)
-            assertTrue(refused.failures.joinToString(), refused.failures.single().contains("does not know"))
+            assertEquals("a device added a moment ago takes a refusal for a delay", listOf("this phone") to emptyList<String>(), refused.waiting to refused.failures)
         } finally {
             spare.lock()
             directory.deleteRecursively()

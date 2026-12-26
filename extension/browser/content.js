@@ -164,6 +164,7 @@
       const began = performance.now();
       const page = tesseraPage("describe");
       state.scanMillis = performance.now() - began;
+      watchInner();
       if (page.signature === state.signature && !force) {
         return;
       }
@@ -778,10 +779,18 @@
     }, 150);
   }
 
+  function holds(root, field) {
+    let node = field;
+    while (node && !root.contains(node)) {
+      node = node.getRootNode().host ?? null;
+    }
+    return Boolean(node);
+  }
+
   function submitting(root, sure = true) {
     const page = tesseraPage("describe");
     const inputs = tesseraPage("elements");
-    const values = inputs.map((field) => (field.localName === "input" && (!root || root.contains(field)) ? field.value.slice(0, 1024) : ""));
+    const values = inputs.map((field) => (field.localName === "input" && (!root || holds(root, field)) ? field.value.slice(0, 1024) : ""));
     const again = values.length === sent.values.length && values.every((value, index) => value === sent.values[index]);
     const password = inputs.findLast((field, index) => values[index] && (field.type === "password" || /password/i.test(page.form.fields[inputs.indexOf(field)]?.autocomplete)));
     if (!values.some(Boolean) || !page.form.fields.length || (again && (sure || !password))) {
@@ -823,7 +832,7 @@
   }
 
   function activated(target) {
-    const button = target.closest?.("button, input[type=submit], input[type=image], [role=button]");
+    const button = target.closest?.("button, [type=submit], input[type=image], [role=button]");
     const form = button?.closest("form");
     const link = target.closest?.("a[href]");
     if (form && (button.type === "submit" || button.type === "image")) {
@@ -1060,7 +1069,28 @@
       }
     }, pause);
   });
-  const observe = () => observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "autocomplete", "style", "class", "hidden"] });
+  let watched = new WeakSet();
+
+  function watch(root) {
+    if (!watched.has(root)) {
+      watched.add(root);
+      observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "autocomplete", "style", "class", "hidden"] });
+    }
+  }
+
+  function watchInner() {
+    if (!state.resting) {
+      const inner = (root) => root !== document && (root.nodeType === Node.DOCUMENT_NODE || root.querySelector("input"));
+      (globalThis.tesseraRoots ?? []).filter(inner).forEach(watch);
+    }
+  }
+
+  function observe() {
+    watched = new WeakSet();
+    watch(document.documentElement);
+    watchInner();
+  }
+
   observe();
 
   globalThis.tesseraRetire = () => {

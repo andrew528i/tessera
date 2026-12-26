@@ -2,7 +2,7 @@
 import argparse
 import time
 
-from walk import FRESH, OTHER, SITE, Walk, options
+from walk import FRESH, OTHER, SITE, Walk, options, wait
 
 NAME = "saves@example.com"
 
@@ -179,8 +179,44 @@ def main():
         notice = b().notice()
         walk.check("the right password typed next takes the old question away", notice is None, notice)
 
+    def pieces():
+        walk.clear(FRESH)
+        inner = lambda kind: f"document.querySelector('piece-field[kind={kind}]').shadowRoot.querySelector('input')"
+        kept = walk.login("Pieces", NAME, "saves-Pieces-1", FRESH)
+        b().open(FRESH + "/pieces.html?lone=1")
+        walk.click(inner("email"))
+        view = walk.seen(lambda view: view["rows"])
+        walk.check("a lone field made of a custom element is offered the login", view and view["rows"] == ["Pieces"], view)
+        b().open(FRESH + "/pieces.html")
+        walk.click(inner("email"))
+        walk.seen(lambda view: view["rows"])
+        walk.pick()
+        wait("the fill", lambda: walk.value(inner("password")) or None)
+        walk.check("both fields made of custom elements are filled", (walk.value(inner("email")), walk.value(inner("password"))) == (NAME, "saves-Pieces-1"))
+        walk.click(inner("password"))
+        b().key("Escape")
+        b().clear()
+        b().type("saves-Pieces-2")
+        walk.click("document.querySelector('piece-button')")
+        walk.check("a new password in them is asked about", walk.asked(english("updatePassword")), b().notice())
+
+    def boxed():
+        walk.clear(FRESH)
+        walk.login("Boxed", NAME, "saves-Boxed-1", FRESH)
+        inner = lambda name: f"document.getElementById('box').contentDocument.getElementById('{name}')"
+        b().open(FRESH + "/box.html")
+        time.sleep(3)
+        spot = b().run(f"const outer = document.getElementById('box').getBoundingClientRect(), field = {inner('password')}.getBoundingClientRect(); return [outer.left + field.left + 20, outer.top + field.top + 8];")
+        b().click(*spot)
+        view = walk.seen(lambda view: view["rows"])
+        walk.shot("boxed")
+        walk.check("a form built late inside a frame of the same site gets its menu on the first click", view and view["rows"] == ["Boxed"], view)
+        walk.pick()
+        wait("the fill", lambda: walk.value(inner("password")) or None)
+        walk.check("and is filled", (walk.value(inner("username")), walk.value(inner("password"))) == (NAME, "saves-Boxed-1"))
+
     made = [("generated older", generated_older)] if walk.arguments.older else [("generated over existing", generated_over_existing), ("generated ignored", generated_ignored)]
-    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed)])
+    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed), ("pieces", pieces), ("boxed", boxed)])
 
 
 if __name__ == "__main__":

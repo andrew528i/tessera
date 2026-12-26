@@ -153,6 +153,7 @@ class PairingFlowTest {
         click("guestScan")
         click("guestAllow")
         waitFor("twinQuestion")
+        compose.onNodeWithTag("twinQuestion").assertTextEquals(app.getString(R.string.twin_question, "Spare phone"))
         shot("host-5-twin")
         assertEquals("nothing is removed by itself", 3, runBlocking { app.vault.devices() }.size)
         click("twinRemove")

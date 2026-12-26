@@ -1232,6 +1232,7 @@ pub enum GuestStage {
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct GuestInfo {
+    pub fingerprint: String,
     pub name: String,
     pub desktop: bool,
     pub known: bool,
@@ -1832,6 +1833,7 @@ impl Tessera {
     pub fn guest_status(&self) -> Option<GuestInfo> {
         let view = self.guests.view()?;
         Some(GuestInfo {
+            fingerprint: view.fingerprint,
             name: view.name,
             desktop: view.kind != Some(DeviceKind::Mobile),
             known: view.known,

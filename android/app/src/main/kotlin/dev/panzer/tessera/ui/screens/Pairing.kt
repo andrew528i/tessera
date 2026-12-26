@@ -90,6 +90,7 @@ import uniffi.tessera.JoinInfo
 import uniffi.tessera.JoinNote
 import uniffi.tessera.JoinStage
 import uniffi.tessera.NetworkObstacle
+import uniffi.tessera.PeerInfo
 
 private enum class Way { Scan, Show, Link }
 
@@ -410,7 +411,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var invite by remember { mutableStateOf<InviteInfo?>(null) }
-    var joined by remember { mutableStateOf<String?>(null) }
+    var joined by remember { mutableStateOf<PeerInfo?>(null) }
     var guest by remember { mutableStateOf<GuestInfo?>(null) }
     var obstacle by remember { mutableStateOf<NetworkObstacle?>(null) }
     var unsigned by remember { mutableStateOf<Boolean?>(null) }
@@ -478,7 +479,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                     }
                 }
                 delay(2 * POLL_MILLIS)
-                joined = runCatching { vault.devices() }.getOrNull()?.firstOrNull { it.fingerprint !in known }?.name
+                joined = runCatching { vault.devices() }.getOrNull()?.firstOrNull { it.fingerprint !in known }
             }
         }
     }
@@ -522,9 +523,9 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 onDone = onBack,
             )
             added != null -> {
-                Headline(stringResource(R.string.guest_added, added), "deviceJoined", Palette.synced)
-                Said(stringResource(R.string.guest_added_text, added))
-                Twin(added)
+                Headline(stringResource(R.string.guest_added, added.name), "deviceJoined", Palette.synced)
+                Said(stringResource(R.string.guest_added_text, added.name))
+                Twin(added.fingerprint)
                 PrimaryButton(text = stringResource(R.string.guest_done), onClick = onBack, modifier = Modifier.align(edge()), tag = "guestDone")
             }
             scanning -> {
@@ -567,28 +568,30 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.Twin(name: String) {
+private fun ColumnScope.Twin(added: String) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val vault = TesseraApplication.of(context).vault
     val scope = rememberCoroutineScope()
-    var twin by remember { mutableStateOf<String?>(null) }
+    var twin by remember { mutableStateOf<PeerInfo?>(null) }
     var said by remember { mutableStateOf<String?>(null) }
-    val removed = stringResource(R.string.twin_removed, name)
-    LaunchedEffect(name) {
+    LaunchedEffect(added) {
         while (twin == null && said == null) {
-            twin = runCatching { vault.devices() }.getOrDefault(emptyList()).filter { it.name == name }.firstNotNullOfOrNull { it.twin }
+            val devices = runCatching { vault.devices() }.getOrDefault(emptyList())
+            val older = devices.firstOrNull { it.fingerprint == added }?.twin
+            twin = devices.firstOrNull { it.fingerprint == older }
             delay(2 * POLL_MILLIS)
         }
     }
     said?.takeIf { it.isNotEmpty() }?.let { Said(it, tag = "twinSaid") }
     val old = twin ?: return
     if (said != null) return
-    Said(stringResource(R.string.twin_question, name), Palette.text, "twinQuestion")
+    Said(stringResource(R.string.twin_question, old.name), Palette.text, "twinQuestion")
     OutlinedButton(
         stringResource(R.string.twin_remove),
         onClick = {
             scope.launch(Dispatchers.Main.immediate) {
-                runCatching { vault.removeDevice(old) }.onSuccess { said = removed }.onFailure { said = describe(context, it) }
+                runCatching { vault.removeDevice(old.fingerprint) }.onSuccess { said = resources.getString(R.string.twin_removed, old.name) }.onFailure { said = describe(context, it) }
             }
         },
         modifier = Modifier.align(edge()),
@@ -634,7 +637,7 @@ private fun ColumnScope.Guest(guest: GuestInfo, obstacle: NetworkObstacle?, erro
     text?.let { Said(it, tag = "guestMessage") }
     if (guest.stage == GuestStage.JOINED) {
         if (guest.reached == false) Said(blocked, Palette.faint, "guestBlocked")
-        Twin(guest.name)
+        Twin(guest.fingerprint)
     }
     error?.let { Said(it, Palette.danger, "guestError") }
     when (guest.stage) {

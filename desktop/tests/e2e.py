@@ -428,6 +428,14 @@ class Desktop:
         node = wait(f"{role} {name!r}", lambda: self.find(role, name, scope=scope, substring=substring), 10.0)
         self.click(node)
 
+    def scroll_down(self, over):
+        area = self.extents(over)
+        self.x11.move(area.x + area.width // 2, area.y + area.height // 2)
+        for _ in range(10):
+            self.x11.button(5, True)
+            self.x11.button(5, False)
+        time.sleep(0.5)
+
     def set_text(self, node, text):
         if node is None:
             raise Failure("no text field")
@@ -595,7 +603,7 @@ class Desktop:
         scope = scope or self.main_frame()
         nodes = [n for n in self.editable_nodes(scope) if self.extents(n) is not None]
         if not self.is_quick(scope):
-            nodes = [n for n in nodes if self.extents(n).x > 600]
+            nodes = [n for n in nodes if n.name != "Search"]
         return sorted(nodes, key=lambda n: self.extents(n).y)
 
     def editor_field(self, label, scope=None):
@@ -1076,6 +1084,7 @@ def run(binary, daemon, fixture):
 
         app.click_found("button", "History", scope=frame)
         app.click(wait("a history version", lambda: app.find("label", "Different from now", scope=frame, substring=True), 10.0))
+        app.scroll_down(wait("the opened version", lambda: app.find("label", "notes v1", scope=frame), 10.0))
         app.click_found("button", "Restore this version", scope=frame)
         app.click_dialog("Restore")
         wait("the restored notes", lambda: app.find("label", "notes v1", scope=frame) is not None, 10.0)

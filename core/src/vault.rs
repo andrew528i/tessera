@@ -1469,17 +1469,23 @@ impl Vault {
         if !live.contains(&id) {
             return Err(Error::NotFound);
         }
-        let record = usage_id(self.device()?)?;
+        let device = self.device()?;
+        let shared = usage_id(device)?;
+        let record = match self.space {
+            Space::Ordinary => Some(shared),
+            Space::Hidden => self.cache.values().find(|item| item.kind == Kind::Usage && item.created.device == device && item.id != shared).map(|item| item.id),
+        };
         let names: Vec<String> = std::iter::once(id.to_string()).chain(credential.map(|credential| format!("{id}:{credential}"))).collect();
         let now = now_millis();
-        let recent = self.cache.get(&record).filter(|usage| !usage.is_purged());
+        let recent = record.and_then(|record| self.cache.get(&record)).filter(|usage| !usage.is_purged());
         if names.iter().all(|name| recent.and_then(|usage| usage.fields.get(name)).is_some_and(|field| now.saturating_sub(field.stamp.millis) < USED_AGAIN_MILLIS)) {
             return Ok(());
         }
         self.write(|batch| {
-            let mut usage = match batch.load(record) {
+            let mut usage = match record.map_or(Err(Error::NotFound), |record| batch.load(record)) {
                 Ok(usage) => usage,
-                Err(Error::NotFound) => Item::new(record, Kind::Usage, batch.stamp),
+                Err(Error::NotFound) if batch.space == Space::Ordinary => Item::new(shared, Kind::Usage, batch.stamp),
+                Err(Error::NotFound) => batch.insert(Kind::Usage)?,
                 Err(error) => return Err(error),
             };
             for name in names {
@@ -2492,6 +2498,7 @@ impl Vault {
                     .collect()
             })
             .unwrap_or_default();
+        let state = self.backup_state()?;
         self.write(|batch| {
             let mut target: Option<Option<Id>> = None;
             for (index, draft) in parsed.drafts.iter().enumerate() {
@@ -2526,6 +2533,7 @@ impl Vault {
                             let mut item = original.clone();
                             item.format = crate::format::CURRENT;
                             item.keep_options_for_kind();
+                            localize(batch, &state, &mut item)?;
                             if let Some(group) = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)? {
                                 item.set(field::GROUP, Some(group.to_string()), false, batch.stamp);
                                 used_groups.insert(group);
@@ -2631,6 +2639,7 @@ impl Vault {
                         let mut merged = current.clone();
                         merged.remember(batch.stamp);
                         let mut incoming = original.clone();
+                        incoming.id = *existing_id;
                         copy_backup_files(batch, parsed.backup.as_ref().unwrap(), &incoming)?;
                         merged.merge(&incoming)?;
                         if merged == current {
@@ -2643,7 +2652,6 @@ impl Vault {
                         } else if let Some(version) = merged.history.iter().rev().find(|version| version.fields == before) {
                             restores.push((*existing_id, version.stamp));
                         }
-                        incoming.id = *existing_id;
                         batch.save(merged)?;
                         updated += 1;
                         imported_entries.insert(*existing_id);
@@ -4111,6 +4119,9 @@ impl PreviewIndex {
             }
             by_content.entry(entry.content).or_insert(index);
             by_id.insert(entry.id, index);
+            if let Some(source) = entry.fields.get(field::SOURCE).and_then(|(source, _)| source.parse().ok()) {
+                by_id.insert(source, index);
+            }
         }
         Self { entries, by_match, by_content, by_id }
     }

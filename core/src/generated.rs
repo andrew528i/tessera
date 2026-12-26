@@ -82,7 +82,7 @@ impl Vault {
                 let old = batch.load(*id)?;
                 batch.purge(old)?;
             }
-            let id = Id::random()?;
+            let id = batch.new_id()?;
             let created = Stamp { millis: now, ..batch.stamp };
             let mut item = Item::new(id, Kind::Generated, created);
             item.set(field::PASSWORD, Some(password.to_owned()), true, batch.stamp);

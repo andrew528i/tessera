@@ -3,6 +3,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
 use crate::error::{Error, Result, invalid};
+use crate::hidden::Space;
 use crate::id::{ID_LEN, Id};
 use crate::item::{Item, Kind, field};
 use crate::vault::Vault;
@@ -23,6 +24,9 @@ pub struct AppInfo {
 
 impl Vault {
     pub fn remember_app(&mut self, package: &str, name: &str, icon: Option<&[u8]>) -> Result<bool> {
+        if self.space() == Space::Hidden {
+            return Ok(false);
+        }
         let package = package_key(package)?;
         let name = app_name(name)?;
         let icon = match icon {

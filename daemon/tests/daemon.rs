@@ -484,15 +484,20 @@ fn a_sync_while_the_hidden_space_is_open_leaves_the_ordinary_vault_clean() {
     desk.call::<()>(&Request::InitWithHidden { password: secret("correct horse battery"), hidden: secret("quiet hidden room"), name: None }).unwrap();
     desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail")], group: None }).unwrap();
     desk.call::<()>(&Request::Lock).unwrap();
+    let replica = tessera_core::sync::Replica::open(&daemon.dir.path().join("state").join("replica.db")).unwrap();
+    let aux = tessera_core::hidden::aux_id(replica.header().unwrap().unwrap().vault);
+    let settings = || {
+        let page = replica.serve_pull("test", 0).unwrap();
+        assert!(!page.more);
+        page.versions.into_iter().filter(|version| version.id == aux).collect::<Vec<_>>()
+    };
+    let before = settings();
+    assert_eq!(before.len(), 1);
     unlock(&mut desk, "quiet hidden room").unwrap();
     desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Quiet")], group: None }).unwrap();
     desk.call::<SyncReport>(&Request::Sync).unwrap();
     desk.call::<()>(&Request::Lock).unwrap();
-    let replica = tessera_core::sync::Replica::open(&daemon.dir.path().join("state").join("replica.db")).unwrap();
-    let aux = tessera_core::hidden::aux_id(replica.header().unwrap().unwrap().vault);
-    let page = replica.serve_pull("test", 0).unwrap();
-    assert!(!page.more);
-    assert_eq!(page.versions.iter().filter(|version| version.id == aux).count(), 1, "the hidden keys never write the ordinary settings row");
+    assert_eq!(settings(), before, "the hidden keys never write the ordinary settings row");
     unlock(&mut desk, "correct horse battery").unwrap();
     let status: Status = desk.call(&Request::Status).unwrap();
     assert!(!status.recovery && !status.newer_format && !status.hidden, "{status:?}");

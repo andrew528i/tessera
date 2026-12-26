@@ -12,6 +12,7 @@ NAME = "saves@example.com"
 def main():
     parser = argparse.ArgumentParser(description="Walk what Tessera offers to save: buttons of every kind, sign-ups over an existing login, a sign-in that failed")
     parser.add_argument("--older", action="store_true", help="the helper or the daemon is 1.3.1, which cannot keep a generated password apart")
+    parser.add_argument("--away", type=float, default=2.2, help="minutes in another tab before a late answer")
     walk = Walk(options(parser))
     b = lambda: walk.b
     english = walk.english
@@ -311,6 +312,53 @@ def main():
         b().press_notice(english("saveLogin"))
         walk.check("and Save works once the conflict is over", walk.asked(english("savedTitle")) and len(walk.entries(FRESH)) == 1, b().notice())
 
+    def late():
+        minutes = walk.arguments.away
+        for name, meanwhile in (("the vault locked meanwhile", walk.lock), ("the background asleep", lambda: b().sleep_background()), ("the background awake", lambda: b().keep_awake())):
+            walk.clear(FRESH)
+            sign_in("button=submit", "saves-Late-1")
+            walk.asked(english("saveAsk"))
+            meanwhile()
+            b().elsewhere(minutes * 60 if "awake" in name else 5)
+            shown = walk.asked(english("saveAsk"), 3)
+            walk.check(f"{name}: the question still stands after another tab", shown, b().notice())
+            if not shown:
+                continue
+            b().press_notice(english("saveLogin"))
+            if "locked" in name:
+                walk.check("Save asks to unlock first", walk.asked(english("lockedSaveTitle")), b().notice())
+                walk.unlock()
+            walk.check(f"{name}: a late Save stores the login", walk.asked(english("savedTitle")) and [walk.stored(entry["id"]) for entry in walk.entries(FRESH)] == ["saves-Late-1"], (b().notice(), len(walk.entries(FRESH))))
+
+    def tab_closed():
+        if walk.arguments.browser != "firefox":
+            return
+        m = b().m
+
+        def held():
+            b().background("browser.storage.session.get(null).then((all) => { window.kept = JSON.stringify(all); }), true")
+            time.sleep(1)
+            return "saves-Closed-1" in b().background("window.kept")
+        for name, wait_first in (("a question", True), ("a sign-in not judged yet", False)):
+            walk.clear(FRESH)
+            here = m.call("WebDriver:GetWindowHandle")["value"]
+            m.call("WebDriver:SwitchToWindow", handle=m.call("WebDriver:NewWindow", type="tab", focus=True)["handle"], focus=True)
+            fresh("app.html?button=submit")
+            walk.type_into("username", NAME)
+            walk.type_into("password", "saves-Closed-1")
+            if wait_first:
+                walk.click("go")
+                walk.asked(english("saveAsk"))
+                walk.check("the password of an open question is kept by the browser's memory only", held())
+            else:
+                walk.pause_daemon(3)
+                walk.click("go")
+                time.sleep(0.5)
+            m.call("WebDriver:CloseWindow")
+            m.call("WebDriver:SwitchToWindow", handle=here, focus=True)
+            time.sleep(5)
+            walk.check(f"{name}: the password is forgotten with its tab", not held())
+
     def dying():
         walk.clear(FRESH)
         fresh("app.html?button=submit")
@@ -329,7 +377,7 @@ def main():
         walk.check("and asked about once it is unlocked", walk.asked(english("saveAsk"), 12), b().notice())
 
     made = [("generated older", generated_older)] if walk.arguments.older else [("generated over existing", generated_over_existing), ("generated ignored", generated_ignored)]
-    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed), ("pieces", pieces), ("boxed", boxed), ("emptied", emptied), ("at once", at_once), ("answer lost", answer_lost), ("overtaken", overtaken), ("conflict without end", conflict_without_end), ("dying", dying)])
+    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed), ("pieces", pieces), ("boxed", boxed), ("emptied", emptied), ("at once", at_once), ("answer lost", answer_lost), ("overtaken", overtaken), ("conflict without end", conflict_without_end), ("late", late), ("tab closed", tab_closed), ("dying", dying)])
 
 
 if __name__ == "__main__":

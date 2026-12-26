@@ -61,6 +61,11 @@ class Fox(Firefox):
         self.m.run("const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs'); return AddonManager.getAddonByID('tessera@panzer.dev').then((addon) => addon.reload()).then(() => true);")
         self.m.context("content")
 
+    def keep_awake(self):
+        self.m.context("chrome")
+        self.m.run("Services.prefs.setIntPref('extensions.background.idle.timeout', 3600000); return true;")
+        self.m.context("content")
+
     def sleep_background(self):
         self.m.context("chrome")
         self.m.run("const extension = WebExtensionPolicy.getByID('tessera@panzer.dev').extension; return extension.terminateBackground({disableResetIdleForTest: true}).then(() => true);")
@@ -110,6 +115,10 @@ class Brv(Brave):
             return inside.call("Runtime.evaluate", expression=script, awaitPromise=True, returnByValue=True).get("result", {}).get("value")
         finally:
             inside.socket.sock.close()
+
+    def keep_awake(self):
+        targets = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json").read())
+        self.awake = WebSocket(next(target for target in targets if target["type"] == "service_worker" and CHROMIUM_ID in target["url"])["webSocketDebuggerUrl"])
 
     def reload_extension(self):
         self.background("setTimeout(() => chrome.runtime.reload(), 100), true")

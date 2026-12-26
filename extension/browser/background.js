@@ -32,6 +32,9 @@ async function keep(name, tabId, value) {
     await extension.storage.session.remove(key);
   } else {
     await extension.storage.session.set({ [key]: value });
+    if (!(await extension.tabs.get(tabId).catch(() => null))) {
+      await extension.storage.session.remove(key);
+    }
   }
 }
 
@@ -255,10 +258,14 @@ async function neverFor(origin) {
   return never.includes(new URL(origin).host);
 }
 
+function stillAsked(tabId, id) {
+  return extension.tabs.sendMessage(tabId, { op: "prompt-open", id }, { frameId: 0 }).then((open) => open === true, () => false);
+}
+
 async function announce(tabId, origin, value, answers = null) {
   const shown = { failed: false, ...value, answers, id: crypto.randomUUID(), origin, host: new URL(origin).host, at: Date.now() };
   const open = await session("prompt", tabId);
-  if (open && open.id !== answers && QUESTIONS.has(open.kind) && !QUESTIONS.has(shown.kind) && Date.now() - (open.again ?? open.at) < PROMPT_MILLIS) {
+  if (open && open.id !== answers && QUESTIONS.has(open.kind) && !QUESTIONS.has(shown.kind) && (Date.now() - (open.again ?? open.at) < PROMPT_MILLIS || (await stillAsked(tabId, open.id)))) {
     showPrompt(tabId, shown);
     return;
   }
@@ -270,7 +277,12 @@ async function announce(tabId, origin, value, answers = null) {
 function forgetLater(tabId, id) {
   setTimeout(async () => {
     const kept = await session("prompt", tabId);
-    if (kept?.id === id && Date.now() - (kept.again ?? kept.at) >= PROMPT_MILLIS) {
+    if (kept?.id !== id || Date.now() - (kept.again ?? kept.at) < PROMPT_MILLIS) {
+      return;
+    }
+    if (await stillAsked(tabId, id)) {
+      forgetLater(tabId, id);
+    } else {
       await keep("prompt", tabId, null);
     }
   }, PROMPT_MILLIS);

@@ -3516,6 +3516,10 @@ impl Journal {
         self.0.write(&area, &message).map_err(|error| TesseraError::Internal { detail: error.to_string() })
     }
 
+    pub fn forget_screens(&self) -> Outcome<()> {
+        self.0.forget_screens().map_err(|error| TesseraError::Internal { detail: error.to_string() })
+    }
+
     pub fn records(&self) -> Vec<JournalRecord> {
         self.0
             .records()

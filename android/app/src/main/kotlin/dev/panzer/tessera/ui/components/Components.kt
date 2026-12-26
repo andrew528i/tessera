@@ -62,9 +62,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -220,6 +222,32 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
         border = BorderStroke(1.dp, Palette.outline),
         content = content,
     )
+}
+
+@Composable
+fun PanelSlice(first: Boolean, last: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val radius = 18.dp
+    val surface = Palette.surface
+    val outline = Palette.outline
+    val top = if (first) radius else 0.dp
+    val bottom = if (last) radius else 0.dp
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
+            .background(surface)
+            .drawWithContent {
+                drawContent()
+                val line = 1.dp.toPx()
+                val hidden = radius.toPx() * 2
+                val start = if (first) line / 2 else -hidden
+                val end = if (last) size.height - line / 2 else size.height + hidden
+                drawRoundRect(outline, Offset(line / 2, start), Size(size.width - line, end - start), CornerRadius(radius.toPx() - line / 2), style = Stroke(line))
+            },
+    ) {
+        content()
+        if (!last) Divider()
+    }
 }
 
 @Composable

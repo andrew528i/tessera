@@ -147,7 +147,10 @@
         <item quantity="one">%1$d item disappears from every device and cannot be brought back.</item>
         <item quantity="other">%1$d items disappear from every device and cannot be brought back.</item>
     </plurals>
-    <string name="settings_trash_emptied">Trash emptied</string>
+    <plurals name="settings_trash_emptied">
+        <item quantity="one">%1$d item deleted forever</item>
+        <item quantity="other">%1$d items deleted forever</item>
+    </plurals>
     <string name="settings_purge_title">Delete %1$s forever?</string>
     <string name="settings_purge_text">It disappears from every device and cannot be brought back.</string>
     <string name="settings_purged">Deleted %1$s</string>

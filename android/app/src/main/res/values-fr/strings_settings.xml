@@ -157,7 +157,11 @@
         <item quantity="many">%1$d éléments disparaîtront de tous les appareils et ne pourront pas être récupérés.</item>
         <item quantity="other">%1$d éléments disparaîtront de tous les appareils et ne pourront pas être récupérés.</item>
     </plurals>
-    <string name="settings_trash_emptied">Corbeille vidée</string>
+    <plurals name="settings_trash_emptied">
+        <item quantity="one">%1$d élément supprimé définitivement</item>
+        <item quantity="many">%1$d éléments supprimés définitivement</item>
+        <item quantity="other">%1$d éléments supprimés définitivement</item>
+    </plurals>
     <string name="settings_purge_title">Supprimer définitivement %1$s ?</string>
     <string name="settings_purge_text">L\'élément disparaîtra de tous les appareils et ne pourra pas être récupéré.</string>
     <string name="settings_purged">%1$s supprimé</string>

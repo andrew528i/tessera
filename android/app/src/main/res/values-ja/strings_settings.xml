@@ -137,7 +137,9 @@
     <plurals name="settings_empty_trash_text">
         <item quantity="other">%1$d 件の項目がすべてのデバイスから削除され、元に戻せなくなります。</item>
     </plurals>
-    <string name="settings_trash_emptied">ゴミ箱を空にしました</string>
+    <plurals name="settings_trash_emptied">
+        <item quantity="other">%1$d 件の項目を完全に削除しました</item>
+    </plurals>
     <string name="settings_purge_title">%1$s を完全に削除しますか？</string>
     <string name="settings_purge_text">すべてのデバイスから削除され、元に戻せなくなります。</string>
     <string name="settings_purged">%1$s を削除しました</string>

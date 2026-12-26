@@ -1881,6 +1881,23 @@ impl Vault {
         })
     }
 
+    pub fn purge_many(&mut self, ids: &[Id]) -> Result<usize> {
+        self.write(|batch| {
+            let mut purged = 0;
+            for id in ids {
+                let item = match batch.entry(*id) {
+                    Err(Error::NotFound) => continue,
+                    item => item?,
+                };
+                if item.trashed_at().is_some() {
+                    batch.purge(item)?;
+                    purged += 1;
+                }
+            }
+            Ok(purged)
+        })
+    }
+
     pub fn purge_expired(&mut self, now: u64) -> Result<usize> {
         self.refresh()?;
         let expired: Vec<Id> = self
@@ -5577,6 +5594,21 @@ mod tests {
         assert_eq!(vault.item(later).unwrap().group(), Some(after), "undo restores from the trash as well");
         assert!(vault.item(later).unwrap().trashed_at().is_none());
         assert_eq!(vault.groups().unwrap().into_iter().find(|group| group.id == after).unwrap().count, 1);
+    }
+
+    #[test]
+    fn emptying_the_trash_spares_an_entry_restored_since_the_list_was_read() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let ids = ["Old", "Restored", "Gone"].map(|title| login(&mut vault, title, "secret"));
+        let [old, restored, gone] = ids;
+        assert_eq!(vault.trash_many(&ids).unwrap(), 3);
+        vault.restore_item(restored).unwrap();
+        vault.purge_item(gone).unwrap();
+        assert_eq!(vault.purge_many(&[old, old, restored, gone]).unwrap(), 1);
+        assert_eq!(vault.entries().unwrap().iter().map(|item| item.id).collect::<Vec<_>>(), [restored]);
+        assert!(vault.trashed().unwrap().is_empty());
+        assert_eq!(vault.purge_many(&ids).unwrap(), 0);
     }
 
     #[test]

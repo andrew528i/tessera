@@ -157,7 +157,11 @@
         <item quantity="many">%1$d elementos desaparecerán de todos los dispositivos y no se podrán recuperar.</item>
         <item quantity="other">%1$d elementos desaparecerán de todos los dispositivos y no se podrán recuperar.</item>
     </plurals>
-    <string name="settings_trash_emptied">Papelera vaciada</string>
+    <plurals name="settings_trash_emptied">
+        <item quantity="one">%1$d elemento eliminado para siempre</item>
+        <item quantity="many">%1$d elementos eliminados para siempre</item>
+        <item quantity="other">%1$d elementos eliminados para siempre</item>
+    </plurals>
     <string name="settings_purge_title">¿Eliminar %1$s para siempre?</string>
     <string name="settings_purge_text">Desaparecerá de todos los dispositivos y no se podrá recuperar.</string>
     <string name="settings_purged">Eliminado: %1$s</string>

@@ -2374,6 +2374,11 @@ impl Tessera {
         self.with(|vault| Ok(vault.purge_item(target)?))
     }
 
+    pub fn purge_many(&self, ids: Vec<String>) -> Outcome<u32> {
+        let ids = ids.iter().map(|id| self::id(id)).collect::<Outcome<Vec<_>>>()?;
+        self.with(|vault| Ok(vault.purge_many(&ids)? as u32))
+    }
+
     pub fn groups(&self) -> Outcome<Vec<GroupInfo>> {
         self.with(|vault| {
             Ok(vault
@@ -4023,6 +4028,12 @@ mod tests {
         assert_eq!(second.undo_preview_import(imported.activity.clone()).unwrap().entries, 2500);
         assert_eq!(second.undo_import(imported.activity).unwrap(), 2500);
         assert!(second.entries().unwrap().is_empty() && second.groups().unwrap().is_empty());
+        let trashed: Vec<String> = second.trashed().unwrap().into_iter().map(|entry| entry.id).collect();
+        second.restore(trashed[0].clone()).unwrap();
+        second.purge(trashed[1].clone()).unwrap();
+        assert_eq!(second.purge_many(trashed.clone()).unwrap(), 2498);
+        assert!(second.trashed().unwrap().is_empty());
+        assert_eq!(second.entries().unwrap().iter().map(|entry| &entry.id).collect::<Vec<_>>(), [&trashed[0]], "an entry restored meanwhile stays");
     }
 
     #[test]

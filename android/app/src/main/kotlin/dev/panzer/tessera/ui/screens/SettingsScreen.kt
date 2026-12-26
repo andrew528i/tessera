@@ -11,7 +11,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,6 +103,7 @@ import dev.panzer.tessera.ui.components.EntryChoice
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.OutlinedButton
 import dev.panzer.tessera.ui.components.Panel
+import dev.panzer.tessera.ui.components.PanelSlice
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
@@ -1010,23 +1016,29 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Header(stringResource(R.string.settings_trash), onBack)
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            when {
-                trashed == null -> CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
-                trashed.orEmpty().isEmpty() -> Text(stringResource(R.string.settings_trash_is_empty), color = Palette.muted, modifier = Modifier.testTag("trashEmpty"))
-                else -> Text(
-                    stringResource(R.string.settings_empty_trash),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Palette.danger,
-                    modifier = Modifier
-                        .clickable(role = Role.Button, onClick = { emptying = true })
-                        .padding(vertical = 8.dp)
-                        .testTag("emptyTrash"),
-                )
+        LazyColumn(
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.testTag("trashEntries"),
+        ) {
+            item(key = "head") {
+                when {
+                    trashed == null -> CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
+                    trashed.orEmpty().isEmpty() -> Text(stringResource(R.string.settings_trash_is_empty), color = Palette.muted, modifier = Modifier.testTag("trashEmpty"))
+                    else -> Text(
+                        stringResource(R.string.settings_empty_trash),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Palette.danger,
+                        modifier = Modifier
+                            .clickable(role = Role.Button, onClick = { emptying = true })
+                            .padding(vertical = 8.dp)
+                            .testTag("emptyTrash"),
+                    )
+                }
             }
-            trashed.orEmpty().forEach { entry ->
+            items(trashed.orEmpty(), key = { it.id }) { entry ->
                 Panel {
                     Column(Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1072,8 +1084,9 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                         emptying = false
                         scope.launch(Dispatchers.Main.immediate) {
                             val gone = trashed.orEmpty()
-                            runCatching { gone.forEach { vault.purge(it.id) } }
-                                .onSuccess { onMessage(resources.getString(R.string.settings_trash_emptied)) }
+                            trashed = null
+                            runCatching { vault.purgeMany(gone.map { it.id }) }
+                                .onSuccess { onMessage(resources.getQuantityString(R.plurals.settings_trash_emptied, it, it)) }
                                 .onFailure { onMessage(describe(context, it)) }
                             refresh++
                         }
@@ -1096,7 +1109,7 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                     TextButton(onClick = {
                         purging = null
                         scope.launch(Dispatchers.Main.immediate) {
-                            runCatching { vault.purge(entry.id) }.onSuccess { onMessage(resources.getString(R.string.settings_purged, entry.title)) }.onFailure { onMessage(describe(context, it)) }
+                            runCatching { vault.purgeMany(listOf(entry.id)) }.onSuccess { onMessage(resources.getString(if (it == 0) R.string.error_not_found else R.string.settings_purged, entry.title)) }.onFailure { onMessage(describe(context, it)) }
                             refresh++
                         }
                     }, modifier = Modifier.testTag("confirmPurge")) { Text(stringResource(R.string.settings_delete_forever), color = Palette.danger) }
@@ -1221,51 +1234,52 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage: (Strin
     var health by remember { mutableStateOf<PasswordHealth?>(null) }
     LaunchedEffect(entries) { runCatching { vault.health() }.onSuccess { health = it }.onFailure { onMessage(describe(context, it)) } }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+    val listed = remember(health, entries) {
+        val known = entries.associateBy { it.id }
+        health?.let { found ->
+            found.reused.map { group -> group.mapNotNull { known[it.id] } }.filter { it.isNotEmpty() } to found.weak.mapNotNull { known[it.id] }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Header(stringResource(R.string.settings_health), onBack)
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            val found = health
-            when {
-                found == null -> CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
-                found.reused.isEmpty() && found.weak.isEmpty() -> Text(stringResource(R.string.health_fine), color = Palette.muted, modifier = Modifier.testTag("healthFine"))
-                else -> {
-                    if (found.reused.isNotEmpty()) {
-                        HealthSection(stringResource(R.string.health_reused), stringResource(R.string.health_reused_hint)) {
-                            found.reused.forEach { group -> HealthPanel(group.map { it.id }, entries, "reused", onOpen) }
-                        }
-                    }
-                    if (found.weak.isNotEmpty()) {
-                        HealthSection(stringResource(R.string.health_weak), stringResource(R.string.health_weak_hint)) {
-                            HealthPanel(found.weak.map { it.id }, entries, "weak", onOpen)
-                        }
-                    }
+        LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), modifier = Modifier.testTag("healthList")) {
+            if (listed == null) {
+                item { CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp) }
+                return@LazyColumn
+            }
+            val (reused, weak) = listed
+            if (reused.isEmpty() && weak.isEmpty()) {
+                item { Text(stringResource(R.string.health_fine), color = Palette.muted, modifier = Modifier.testTag("healthFine")) }
+            }
+            if (reused.isNotEmpty()) {
+                item { HealthHeading(stringResource(R.string.health_reused), stringResource(R.string.health_reused_hint)) }
+                reused.forEachIndexed { index, group ->
+                    if (index > 0) item { Spacer(Modifier.height(12.dp)) }
+                    healthPanel(group, "reused", onOpen)
                 }
+                if (weak.isNotEmpty()) item { Spacer(Modifier.height(20.dp)) }
+            }
+            if (weak.isNotEmpty()) {
+                item { HealthHeading(stringResource(R.string.health_weak), stringResource(R.string.health_weak_hint)) }
+                healthPanel(weak, "weak", onOpen)
             }
         }
     }
 }
 
 @Composable
-private fun HealthSection(title: String, hint: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column {
-            SectionLabel(title)
-            Text(hint, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp))
-        }
-        content()
+private fun HealthHeading(title: String, hint: String) {
+    Column(Modifier.padding(bottom = 12.dp)) {
+        SectionLabel(title)
+        Text(hint, color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
-@Composable
-private fun HealthPanel(ids: List<String>, entries: List<Entry>, kind: String, onOpen: (String) -> Unit) {
-    val shown = ids.mapNotNull { id -> entries.firstOrNull { it.id == id } }
-    if (shown.isEmpty()) return
-    Panel {
-        Column {
-            shown.forEachIndexed { index, entry ->
-                if (index > 0) Divider()
-                EntryChoice(entry, tag = "$kind:${entry.title}") { onOpen(entry.id) }
-            }
+private fun LazyListScope.healthPanel(entries: List<Entry>, kind: String, onOpen: (String) -> Unit) {
+    itemsIndexed(entries) { index, entry ->
+        PanelSlice(first = index == 0, last = index == entries.lastIndex) {
+            EntryChoice(entry, tag = "$kind:${entry.title}") { onOpen(entry.id) }
         }
     }
 }

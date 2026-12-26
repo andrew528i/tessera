@@ -147,7 +147,10 @@
         <item quantity="one">%1$d Eintrag verschwindet von allen Geräten und kann nicht wiederhergestellt werden.</item>
         <item quantity="other">%1$d Einträge verschwinden von allen Geräten und können nicht wiederhergestellt werden.</item>
     </plurals>
-    <string name="settings_trash_emptied">Papierkorb geleert</string>
+    <plurals name="settings_trash_emptied">
+        <item quantity="one">%1$d Eintrag endgültig gelöscht</item>
+        <item quantity="other">%1$d Einträge endgültig gelöscht</item>
+    </plurals>
     <string name="settings_purge_title">%1$s endgültig löschen?</string>
     <string name="settings_purge_text">Der Eintrag verschwindet von allen Geräten und kann nicht wiederhergestellt werden.</string>
     <string name="settings_purged">%1$s gelöscht</string>

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
@@ -2609,4 +2609,78 @@ fn a_hidden_locked_save_aimed_at_an_ordinary_login_becomes_a_new_hidden_login() 
         drop(hidden);
         ordinary_untouched(&fixture.path);
     }
+}
+
+fn icon_tile() -> Vec<u8> {
+    let mut bytes = Vec::new();
+    image::RgbImage::from_pixel(192, 192, image::Rgb([40, 90, 200])).write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).unwrap();
+    bytes
+}
+
+fn plain_ids(path: &Path) -> BTreeMap<tessera_core::Id, (usize, usize)> {
+    let vault = tessera_core::sync::Replica::open(path).unwrap().header().unwrap().unwrap().vault;
+    let outer = hidden::outer_key_for_vault(vault).unwrap();
+    let db = rusqlite::Connection::open(path).unwrap();
+    let mut statement = db.prepare("SELECT id, epoch, blob FROM versions").unwrap();
+    let rows = statement.query_map([], |row| Ok((row.get::<_, tessera_core::Id>(0)?, row.get::<_, u32>(1)?, row.get::<_, Vec<u8>>(2)?))).unwrap();
+    let mut ids = BTreeMap::new();
+    for (id, epoch, blob) in rows.map(|row| row.unwrap()) {
+        let entry = ids.entry(id).or_insert((0, 0));
+        if hidden::outer_open(&outer, epoch, id, &blob).is_ok() { entry.1 += 1 } else { entry.0 += 1 }
+    }
+    ids
+}
+
+#[test]
+fn every_record_of_a_hidden_space_sits_on_a_row_a_plain_vault_has_too() {
+    let (fixture, mut vault) = roomy_fixture(Some(HIDDEN));
+    let ordinary = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Bank"), Change::secret(field::PASSWORD, "ordinary-secret")]).unwrap();
+    vault.mark_used(ordinary).unwrap();
+    let quality = tessera_core::websites::Quality { pixels: 192, opaque: true, ..Default::default() };
+    vault.remember_website_icon("example.com", &icon_tile(), &quality).unwrap();
+    let unlock = tessera_core::import::Unlock { password: Some(ORDINARY), key_file: None };
+    let parsed = tessera_core::import::read(tessera_core::import::Format::TesseraBackup, &vault.backup(ORDINARY, kdf(), 42).unwrap(), Some(&unlock)).unwrap();
+    drop(vault);
+
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let mut before = plain_ids(&fixture.path);
+    let mixed = |ids: &BTreeMap<tessera_core::Id, (usize, usize)>| ids.values().filter(|(plain, opaque)| *plain > 0 && *opaque > 0).count();
+    let steps: Vec<(&str, Box<dyn Fn(&mut Vault)>)> = vec![
+        ("an entry", Box::new(|vault| drop(vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Quiet")]).unwrap()))),
+        ("the last use of an entry", Box::new(|vault| {
+            let id = vault.entries().unwrap()[0].id;
+            vault.mark_used(id).unwrap();
+            assert!(vault.used().unwrap().contains_key(&id));
+        })),
+        ("a generated password", Box::new(|vault| {
+            vault.keep_generated("generated-Secret-1", &tessera_core::generated::Origin::default(), now_millis()).unwrap();
+        })),
+        ("a website icon", Box::new(move |vault| {
+            let _ = vault.remember_website_icon("quiet.example", &icon_tile(), &quality).unwrap();
+        })),
+        ("an app icon", Box::new(|vault| {
+            let _ = vault.remember_app("org.quiet", "Quiet", None).unwrap();
+        })),
+        ("an import of a backup", Box::new(move |vault| {
+            let keys = vec![ordinary.to_string()];
+            let choices = tessera_core::ImportChoices { keys: Some(keys), ..Default::default() };
+            assert_eq!(vault.import_choices(&parsed, &tessera_core::Placement::General, "Desk", now_millis(), &choices).unwrap().added, 1);
+            let imported = titles(vault);
+            assert!(imported.contains(&"Bank".to_owned()), "{imported:?}");
+            assert_eq!(vault.import_choices(&parsed, &tessera_core::Placement::General, "Desk", now_millis(), &choices).unwrap().added, 0);
+            assert_eq!(titles(vault), imported, "the same backup imported twice adds nothing");
+        })),
+    ];
+    let mut leaks = Vec::new();
+    for (what, step) in steps {
+        step(&mut hidden);
+        let after = plain_ids(&fixture.path);
+        let added = after.keys().filter(|id| !before.contains_key(id)).count();
+        let shared = mixed(&after) - mixed(&before);
+        if added + shared > 0 {
+            leaks.push(format!("{what}: {added} new ids, {shared} beside an ordinary row"));
+        }
+        before = after;
+    }
+    assert!(leaks.is_empty(), "these records show that a hidden space exists: {leaks:?}");
 }

@@ -13,6 +13,7 @@ pub fn quality_score(quality: &Quality) -> u32 {
 }
 
 use crate::error::{Error, Result, invalid};
+use crate::hidden::Space;
 use crate::id::{ID_LEN, Id};
 use crate::item::{Item, Kind, field};
 use crate::vault::Vault;
@@ -33,6 +34,9 @@ pub struct WebsiteIcon {
 
 impl Vault {
     pub fn remember_website_icon(&mut self, host: &str, icon: &[u8], quality: &Quality) -> Result<bool> {
+        if self.space() == Space::Hidden {
+            return Ok(false);
+        }
         let host = host_key(host)?;
         if icon.len() > MAX_WEBSITE_ICON {
             return Err(invalid("the website icon is too large"));

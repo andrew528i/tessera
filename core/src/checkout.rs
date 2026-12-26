@@ -259,6 +259,10 @@ fn lone_number(field: &Field) -> bool {
     !OTHER_CARD.is_match(&words) && (digits || BANK_CARD.is_match(&words))
 }
 
+fn signs_in(field: &Field) -> bool {
+    field.masked || field.number_password || field.html_type() == "password"
+}
+
 fn card_form(hinted: &[Part], worded: &[Part]) -> bool {
     !hinted.is_empty() || (worded.contains(&Part::Number) && worded.iter().any(|part| matches!(part, Part::Code | Part::Expiry | Part::Month | Part::Year)))
 }
@@ -269,6 +273,7 @@ pub fn classify(fields: &[Field], sections: &[Option<Section>]) -> Vec<Option<Pa
     let mut found: Vec<(Option<Part>, Option<Part>, bool)> = Vec::with_capacity(fields.len());
     let mut bare = Vec::new();
     let mut lone = false;
+    let mut login = false;
     for (index, field) in fields.iter().enumerate() {
         if !field.visible {
             found.push((None, None, false));
@@ -278,6 +283,7 @@ pub fn classify(fields: &[Field], sections: &[Option<Section>]) -> Vec<Option<Pa
         let words = field.words();
         let card = hinted_card(&tokens).inspect(|part| hinted.push(*part)).or_else(|| worded_card(&words).inspect(|part| worded.push(*part)));
         lone |= card == Some(Part::Number) && lone_number(field);
+        login |= card.is_none() && signs_in(field);
         let section = sections.get(index).copied().flatten();
         let billing = if card.is_none() && !shipping(&tokens, &words, section) {
             hinted_billing(&tokens).or_else(|| worded_billing(&words)).or_else(|| typed_billing(field))
@@ -300,7 +306,7 @@ pub fn classify(fields: &[Field], sections: &[Option<Section>]) -> Vec<Option<Pa
             _ => None,
         };
     }
-    let card_form = lone || card_form(&hinted, &worded);
+    let card_form = (lone && !login) || card_form(&hinted, &worded);
     found.into_iter().map(|(card, billing, marked)| if card_form { card.or(billing) } else if marked { billing } else { None }).collect()
 }
 
@@ -590,6 +596,7 @@ pub fn option(part: Part, choices: &[Choice], card: &Card) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::form::FieldKind;
 
     fn field(html_type: &str, name: &str, label: &str, autocomplete: &str) -> Field {
         Field {
@@ -674,6 +681,20 @@ mod tests {
         }
         assert_eq!(classify(&[field("text", "", "Card number", "")], &[]), [None], "nothing says these are digits of a bank card");
         assert_eq!(classify(&[field("tel", "phone", "Phone", "tel")], &[]), [None]);
+    }
+
+    #[test]
+    fn a_card_number_that_signs_in_to_a_bank_is_a_login() {
+        let number = Field { inputmode: "numeric".into(), ..field("text", "", "Номер карты", "") };
+        let password = Field { masked: true, ..field("password", "password", "Пароль", "") };
+        assert_eq!(classify(&[number.clone(), password], &[]), [None, None]);
+        let pin = Field { number_password: true, hint: Some("PIN".into()), visible: true, max_length: -1, ..Field::default() };
+        let native = Field { hint: Some("Kartennummer".into()), kind: FieldKind::Number, visible: true, max_length: 16, ..Field::default() };
+        assert_eq!(classify(&[native, pin], &[]), [None, None]);
+        let hidden = Field { masked: true, visible: false, ..field("password", "password", "Password", "") };
+        assert_eq!(classify(&[number.clone(), hidden], &[]), [Some(Part::Number), None]);
+        let code = Field { masked: true, ..field("password", "cvc", "CVC", "") };
+        assert_eq!(classify(&[number, code], &[]), [Some(Part::Number), Some(Part::Code)], "a masked security code still belongs to a payment form");
     }
 
     #[test]

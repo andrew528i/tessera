@@ -5,7 +5,7 @@ Tessera Desktop needs Windows 10 (1809) or 11 on a 64-bit PC. Everything it uses
 ## Install
 
 1. Start `Tessera-…-x64.exe`, or `Tessera-…-arm64.exe` on a computer with an ARM processor such as Snapdragon (Settings > System > About names it under System type). It installs for your account only.
-2. The first time, Windows says that it protected your PC, because the installer is not signed with a certificate. Press More info, then Run anyway. If Smart App Control is on, Windows 11 blocks unsigned programs without this choice.
+2. The installer is not signed with a certificate, so you may be warned. Edge says that the file is not commonly downloaded. Point at it in the list of downloads, press the three dots and Keep, then the arrow next to Delete and Keep anyway. When Windows says that it protected your PC, press More info, then Run anyway. If Smart App Control is on, Windows 11 blocks unsigned programs without this choice.
 
 Tessera lives next to the clock. Windows may hide its icon behind the arrow; drag it out to keep it in sight.
 

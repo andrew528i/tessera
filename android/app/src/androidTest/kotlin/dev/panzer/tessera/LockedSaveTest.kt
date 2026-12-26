@@ -42,16 +42,16 @@ class LockedSaveTest {
         device.wait(Until.findObject(By.text("No thanks")), 1_500)?.click()
         shell("am start -W -f 0x10008000 -n ${InstrumentationRegistry.getInstrumentation().context.packageName}/dev.panzer.tessera.LoginFormActivity --es fields $fields" + (next?.let { " --es next $it" } ?: ""))
         device.wait(Until.findObject(By.textStartsWith("filled:")), 10_000)
-            ?: error("the login form did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("the login form did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
     }
 
     private fun field(hint: String): UiObject2 =
         device.wait(Until.findObject(By.hint(hint)), 15_000)
-            ?: error("no \"$hint\" field, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no \"$hint\" field, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun pick(text: String): UiObject2 =
         device.wait(Until.findObject(By.text(text)), 15_000)
-            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun type(hint: String, text: String) {
         field(hint).click()
@@ -73,7 +73,7 @@ class LockedSaveTest {
         val undo = app.getString(R.string.autofill_undo)
         val deadline = System.currentTimeMillis() + 15_000
         while (device.findObject(By.text(change).pkg(app.packageName)) == null || device.findObject(By.text(undo).pkg(app.packageName)) == null) {
-            assertTrue("the saved confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() }, System.currentTimeMillis() < deadline)
+            assertTrue("the saved confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() }, System.currentTimeMillis() < deadline)
             Thread.sleep(100)
         }
     }
@@ -83,7 +83,7 @@ class LockedSaveTest {
         while (true) {
             device.findObject(By.text("Save").pkg(app.packageName))?.let { return it }
             device.findObject(By.text("Update").pkg(app.packageName))?.let { return it }
-            assertTrue("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() }, System.currentTimeMillis() < deadline)
+            assertTrue("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() }, System.currentTimeMillis() < deadline)
             Thread.sleep(100)
         }
     }
@@ -92,7 +92,7 @@ class LockedSaveTest {
         val deadline = System.currentTimeMillis() + 15_000
         while (true) {
             device.findObjects(By.text(text)).maxByOrNull { it.visibleBounds.centerY() }?.let { return it }
-            assertTrue("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() }, System.currentTimeMillis() < deadline)
+            assertTrue("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() }, System.currentTimeMillis() < deadline)
             Thread.sleep(100)
         }
     }

@@ -36,20 +36,20 @@ class CardAutofillTest {
         device.wait(Until.findObject(By.text("No thanks")), 1_500)?.click()
         shell("am start -W -f 0x10008000 -n ${InstrumentationRegistry.getInstrumentation().context.packageName}/dev.panzer.tessera.LoginFormActivity --es fields $fields")
         device.wait(Until.findObject(By.textStartsWith("filled:")), 10_000)
-            ?: error("the form did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("the form did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
     }
 
     private fun field(hint: String): UiObject2 =
         device.wait(Until.findObject(By.hint(hint)), 15_000)
-            ?: error("no \"$hint\" field, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no \"$hint\" field, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun pick(text: String): UiObject2 =
         device.wait(Until.findObject(By.text(text)), 15_000)
-            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun card(): UiObject2 =
         device.wait(Until.findObject(By.text(TRAVEL_CARD)), 15_000)
-            ?: error("no Travel card on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no Travel card on screen, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun filled(expected: String) {
         device.wait(Until.findObject(By.text("filled: $expected")), 10_000) ?: error("the form does not show $expected but " + device.findObject(By.textStartsWith("filled:"))?.text)

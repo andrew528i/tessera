@@ -56,7 +56,7 @@ class CodeNotificationsTest {
         device.wait(Until.findObject(By.text("No thanks")), 1_500)?.click()
         shell("am start -W -f 0x10008000 -n $target/dev.panzer.tessera.LoginFormActivity --es fields $fields")
         device.wait(Until.findObject(By.textStartsWith("filled:")), 10_000)
-            ?: error("the login form did not open, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("the login form did not open, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
     }
 
     private fun page(name: String) {
@@ -64,16 +64,16 @@ class CodeNotificationsTest {
         device.wait(Until.gone(By.text("No thanks")), 5_000)
         shell("am start -W -f 0x10008000 -n $target/dev.panzer.tessera.WebFormActivity --es page $name")
         device.wait(Until.findObject(By.text("web: nothing yet")), 20_000)
-            ?: error("the page did not open, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("the page did not open, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
     }
 
     private fun pick(text: String): UiObject2 =
         device.wait(Until.findObject(By.text(text)), 15_000)
-            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun filled(expected: String) {
         device.wait(Until.findObject(By.text("filled: $expected")), 10_000)
-            ?: error("the form does not show $expected, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("the form does not show $expected, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
     }
 
     private fun clipboard(): String? {

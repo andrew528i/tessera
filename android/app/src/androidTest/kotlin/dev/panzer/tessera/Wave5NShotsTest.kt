@@ -156,7 +156,7 @@ class Wave5NShotsTest {
         }
         shell("cmd statusbar expand-notifications")
         device.wait(Until.findObject(By.text(notificationTitle)), 10_000)
-            ?: error("the code notification is not in the shade, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("the code notification is not in the shade, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
         Thread.sleep(700)
         capture("03-notification.png")
         shell("cmd statusbar collapse")

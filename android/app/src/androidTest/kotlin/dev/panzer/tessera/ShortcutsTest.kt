@@ -90,11 +90,11 @@ class ShortcutsTest {
             runBlocking { app.vault.forgetGenerated(app.generated.load().first { it.password == made }.id) }
 
             start(Intent(app, QuickActivity::class.java).setAction(Intent.ACTION_VIEW))
-            device.wait(Until.findObject(By.text("Search").pkg(app.packageName)), 15_000) ?: error("the search sheet did not open, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            device.wait(Until.findObject(By.text("Search").pkg(app.packageName)), 15_000) ?: error("the search sheet did not open, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
             device.pressBack()
 
             ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).setAction(MainActivity.NEW_LOGIN)).use {
-                device.wait(Until.findObject(By.text("New login")), 15_000) ?: error("the editor for a new login did not open, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+                device.wait(Until.findObject(By.text("New login")), 15_000) ?: error("the editor for a new login did not open, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
             }
         } finally {
             runBlocking {

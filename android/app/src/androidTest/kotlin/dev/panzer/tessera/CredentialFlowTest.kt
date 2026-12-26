@@ -54,13 +54,13 @@ class CredentialFlowTest {
         val wanted = By.text(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE))
         val found = device.wait(Until.findObject(wanted), 15_000)
             ?: device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(wanted))
-            ?: error("no \"$pattern\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no \"$pattern\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
         found.click()
     }
 
     private fun result(expected: String) {
         device.wait(Until.findObject(By.text("result: $expected")), 15_000)
-            ?: error("the caller does not show \"$expected\", visible: " + device.findObjects(By.textStartsWith("result:")).joinToString { it.text.orEmpty() })
+            ?: error("the caller does not show \"$expected\", visible: " + device.findObjects(By.textStartsWith("result:")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
     }
 
     private fun verifyWith(password: String) {
@@ -214,7 +214,7 @@ class CredentialFlowTest {
         try {
             call("get")
             val entry = device.wait(Until.findObject(By.textContains(username)), 15_000)
-                ?: error("the locked entry is not offered by Credential Manager, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+                ?: error("the locked entry is not offered by Credential Manager, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
             val quiet = System.currentTimeMillis() + 1_000
             while (System.currentTimeMillis() < quiet) {
                 assertTrue("no Tessera unlock prompt before the user picks an entry", noUnlockPrompt())

@@ -117,7 +117,7 @@ class LockedSaveUnlockTest {
         compose.onAllNodes(hasText(app.getString(R.string.journal_title)) and hasClickAction())[0].performClick()
         waitFor("undo:${activity.id}")
         device.wait(Until.findObject(By.text(app.getString(R.string.activity_action_inbox))), 10_000)
-            ?: error("the activity screen does not name the locked save, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("the activity screen does not name the locked save, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
         shot("inbox-activity.png")
 
         compose.onNodeWithTag("undo:${activity.id}").performClick()

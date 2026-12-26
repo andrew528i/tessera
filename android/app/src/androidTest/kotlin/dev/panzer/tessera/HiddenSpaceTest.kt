@@ -96,11 +96,11 @@ class HiddenSpaceTest {
 
     private fun field(hint: String): UiObject2 =
         device.wait(Until.findObject(By.hint(hint)), 15_000)
-            ?: error("no \"$hint\" field, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no \"$hint\" field, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun pick(text: String): UiObject2 =
         device.wait(Until.findObject(By.text(text)), 15_000)
-            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun setupAutofill() {
         shell("settings put secure autofill_service ${app.packageName}/dev.panzer.tessera.autofill.TesseraAutofillService")

@@ -45,7 +45,7 @@ class WifiSaveTest {
 
     private fun find(selector: androidx.test.uiautomator.BySelector, what: String): UiObject2 =
         device.wait(Until.findObject(selector), 15_000)
-            ?: error("no $what on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no $what on screen, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun secret(id: String): String? = runBlocking { app.vault.item(id) }.fields.firstOrNull { it.name == "password" }?.value
 

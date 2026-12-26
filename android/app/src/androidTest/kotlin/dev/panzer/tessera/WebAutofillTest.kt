@@ -51,17 +51,17 @@ class WebAutofillTest {
         device.wait(Until.gone(By.text("No thanks")), 5_000)
         shell("am start -W -f 0x10008000 -n $target/dev.panzer.tessera.WebFormActivity --es page $name" + (email?.let { " --es email $it" } ?: "") + (host?.let { " --es host $it" } ?: ""))
         device.wait(Until.findObject(By.text("web: nothing yet")), 20_000)
-            ?: error("the page did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("the page did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
     }
 
     private fun input(label: String): UiObject2 =
         device.wait(Until.findObject(By.clazz("android.widget.EditText").hint(label)), 15_000)
             ?: device.wait(Until.findObject(By.desc(label)), 5_000)
-            ?: error("no \"$label\" input, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no \"$label\" input, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun pick(text: String, substring: Boolean = false): UiObject2 =
         device.wait(Until.findObject(if (substring) By.textContains(text) else By.text(text)), 15_000)
-            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun journal(): List<String> =
         File(app.getExternalFilesDir(null), "logs/tessera.log").takeIf(File::exists)?.readLines().orEmpty()
@@ -101,7 +101,7 @@ class WebAutofillTest {
     private fun confirmSave(login: String? = null, edit: String? = null) {
         var button = device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 15_000)
         if (button == null) button = device.findObject(By.text("Update").pkg(app.packageName))
-        if (button == null) error("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+        if (button == null) error("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
         val field = device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName))
         if (login != null) assertEquals("the login is filled in the confirmation", login, field?.text.orEmpty())
         if (edit != null && field != null) field.text = edit

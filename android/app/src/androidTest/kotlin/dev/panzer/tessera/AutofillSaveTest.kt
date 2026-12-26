@@ -61,7 +61,7 @@ class AutofillSaveTest {
         device.wait(Until.findObject(By.text("No thanks")), 1_500)?.click()
         shell("am start -W -f 0x10008000 -n ${InstrumentationRegistry.getInstrumentation().context.packageName}/dev.panzer.tessera.LoginFormActivity --es fields $fields" + (next?.let { " --es next $it" } ?: ""))
         device.wait(Until.findObject(By.textStartsWith("filled:")), 10_000)
-            ?: error("the login form did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("the login form did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
     }
 
     private fun field(hint: String): UiObject2 = stable(By.hint(hint), "no \"$hint\" field")
@@ -169,7 +169,7 @@ class AutofillSaveTest {
 
     private fun destination(expected: String) {
         device.wait(Until.findObject(By.text(expected)), 15_000)
-            ?: error("no destination \"$expected\", visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no destination \"$expected\", visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
     }
 
     private fun filledPassword(prefix: String): String {

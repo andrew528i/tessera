@@ -33,7 +33,7 @@ class QuickFlowTest {
 
     private fun find(selector: androidx.test.uiautomator.BySelector, what: String): UiObject2 =
         device.wait(Until.findObject(selector), 15_000)
-            ?: error("no $what on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            ?: error("no $what on screen, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
 
     private fun steady(selector: androidx.test.uiautomator.BySelector, what: String): UiObject2 {
         var last = find(selector, what).visibleBounds
@@ -66,7 +66,7 @@ class QuickFlowTest {
             shell("cmd statusbar click-tile $tile")
             if (device.wait(Until.hasObject(field), 3_000)) return
         }
-        error("the tile never opened the search sheet, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+        error("the tile never opened the search sheet, visible: " + device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() })
     }
 
     private fun clearClipboard() = instrumentation.runOnMainSync { app.getSystemService(ClipboardManager::class.java).clearPrimaryClip() }

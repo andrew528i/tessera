@@ -33,7 +33,7 @@ class CheckoutRebuildTest {
 
     private fun shell(command: String) = device.executeShellCommand(command)
 
-    private fun visible() = device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() }
+    private fun visible() = device.findObjects(By.textContains("")).joinToString { runCatching { it.text }.getOrNull().orEmpty() }
 
     private fun pick(text: String): UiObject2 = device.wait(Until.findObject(By.text(text)), 15_000) ?: error("no \"$text\" on screen, visible: ${visible()}")
 

@@ -2,6 +2,7 @@
 import argparse
 import time
 
+from e2e import create
 from walk import FRESH, OTHER, PORT, SITE, Walk, options
 
 LOGIN = SITE + "/login.html"
@@ -152,6 +153,16 @@ def main():
         b().click(spot["x"] + INSIDE[0], spot["y"] + INSIDE[1])
         walk.check("a frame of another site gets nothing", walk.silent())
 
+    def list_keys():
+        card = create(walk.desk, "card", [("title", "Visa"), ("card.holder", "Alex Doe"), ("card.number", "4242 4242 4242 4242"), ("card.expiry", "08/29"), ("card.cvv", "123")])
+        b().open(SITE + "/rerender.html")
+        b().run("document.getElementById('country').focus(); return true;")
+        time.sleep(1.5)
+        b().key("ArrowDown")
+        time.sleep(1)
+        walk.check("the arrow keys still choose in a list of the page", walk.value("country") == "AM" and b().menu() is None, (walk.value("country"), b().menu()))
+        walk.desk.call({"op": "trash", "id": card})
+
     def typing_over():
         prepare()
         b().open(OTHER + "/login.html")
@@ -254,7 +265,7 @@ def main():
         walk.check("and fills", walk.value("password") == "answers-Main-1", walk.value("password"))
 
     background = [("another page", another_page), ("one key", one_key), ("update waits", update_waits)] if walk.arguments.browser == "brave" else []
-    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("other tab", other_tab), ("low field", low_field), ("quick tab", quick_tab), ("show button", show_button), ("framed", framed), ("typing over", typing_over), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
+    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("other tab", other_tab), ("low field", low_field), ("quick tab", quick_tab), ("show button", show_button), ("framed", framed), ("typing over", typing_over), ("list keys", list_keys), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
 
 
 if __name__ == "__main__":

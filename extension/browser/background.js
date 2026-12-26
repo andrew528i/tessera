@@ -291,7 +291,8 @@ async function judgeSubmission(message, sender) {
     return null;
   }
   const record = typedName ? null : await signIn(tabId);
-  const known = record && (await sameSite(origin, record.origin)) ? (record.entry ? record.entry.username : record.name) : null;
+  const earlier = record && (await sameSite(origin, record.origin)) ? record : null;
+  const known = earlier?.entry && password ? earlier.entry.username : (earlier?.name ?? null);
   const save = fresh && password
     ? { username: typedName || null, password: fresh, current: password, changing: true }
     : { username: typedName || known || null, password: fresh || password, signup: Boolean(fresh) };

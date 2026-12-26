@@ -21,7 +21,8 @@ Item {
     readonly property int sideWidth: split ? Math.min(420, Math.round(width * 0.36)) : 0
     readonly property int columnWidth: Math.min(width >= 1200 && height >= 800 ? 440 : 400, width - sideWidth - 2 * theme.spaceXxl)
     readonly property int framePadding: 32
-    readonly property bool framed: !split && width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge
+    readonly property bool onlyButtons: main.welcomeMode === "choices" && !split && main.roomHeight < 520
+    readonly property bool framed: !split && !onlyButtons && width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge
     readonly property int barHeight: welcomeLanguage.y + welcomeLanguage.height
     readonly property int stepMargin: split ? 2 * theme.spaceHuge : theme.spaceS
     readonly property int stepTop: height <= wantedHeight ? barHeight + stepMargin : Math.max(barHeight + stepMargin, Math.min(Math.round((height - (split ? 520 : 600)) / 2), Math.round(height * 0.22)))
@@ -223,13 +224,13 @@ Item {
                     visible: main.welcomeMode === "choices"
                     Mark {
                         objectName: "welcomeMark"
-                        visible: !welcomeRoot.split
+                        visible: !welcomeRoot.split && !welcomeRoot.onlyButtons
                         Layout.alignment: Qt.AlignHCenter
                         size: 56
                     }
                     Label {
                         objectName: "welcomeTitle"
-                        visible: !welcomeRoot.split
+                        visible: !welcomeRoot.split && !welcomeRoot.onlyButtons
                         Layout.alignment: Qt.AlignHCenter
                         text: qsTr("Tessera")
                         color: theme.windowText
@@ -238,7 +239,7 @@ Item {
                     }
                     Label {
                         objectName: "welcomeSubtitle"
-                        visible: !welcomeRoot.split
+                        visible: !welcomeRoot.split && !welcomeRoot.onlyButtons
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
@@ -246,7 +247,7 @@ Item {
                         color: theme.placeholderText
                         font.pixelSize: theme.fontBody
                     }
-                    Item { visible: !welcomeRoot.split; Layout.preferredHeight: theme.spaceS }
+                    Item { visible: !welcomeRoot.split && !welcomeRoot.onlyButtons; Layout.preferredHeight: theme.spaceS }
                     OverlayButton {
                         id: createButton
                         objectName: "welcomeCreateButton"

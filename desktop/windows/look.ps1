@@ -58,6 +58,7 @@ function Push-Button([Diagnostics.Process]$process, [string]$name) {
     Start-Sleep 2
 }
 
+$missing = [System.Collections.Generic.List[string]]::new()
 $steps = 'Create a new vault', 'I already use Tessera on another device', 'Restore from a backup'
 foreach ($scale in '1.25', '1.5', '2') {
     $env:QT_SCALE_FACTOR = $scale
@@ -69,7 +70,7 @@ foreach ($scale in '1.25', '1.5', '2') {
         Measure-Middle $scaled "scale $scale, $step"
         Push-Button $scaled 'Back'
         Measure-Middle $scaled "scale $scale, back from $step"
-    } } catch { "::warning::scale $scale`: $_" }
+    } } catch { $missing.Add("scale $scale`: $_") }
     Stop-Process -Force $scaled
     Start-Sleep 3
 }
@@ -89,7 +90,7 @@ try {
     Push-Button $desktop $steps[0]
     Save-Screen 'create'
     Push-Button $desktop 'Back'
-} catch { "::warning::walking the setup steps: $_" }
+} catch { $missing.Add("walking the setup steps: $_") }
 $daemon = Get-CimInstance Win32_Process -Filter "Name = 'tesserad.exe'"
 if ($daemon.ParentProcessId -ne $desktop.Id) { throw 'the daemon is not a child of Tessera Desktop' }
 $tool = Join-Path $Programs 'tessera.exe'
@@ -150,3 +151,4 @@ foreach ($width in 1280, 1000, 800) {
 }
 $text = [Convert]::ToBase64String($stream.ToArray())
 for ($at = 0; $at -lt $text.Length -and $at -lt 40000; $at += 4000) { "::notice title=picture $([int]($at / 4000)) of quality ${quality}::" + $text.Substring($at, [Math]::Min(4000, $text.Length - $at)) }
+if ($missing.Count) { throw ($missing -join "`n") }

@@ -6,6 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use windows_sys::Win32::Foundation::{HANDLE, HWND};
 use windows_sys::Win32::Security::{GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel};
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, HKL};
 use windows_sys::Win32::UI::WindowsAndMessaging::{GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowTextW, GetWindowThreadProcessId, SetForegroundWindow};
 
 use crate::platform::Event;
@@ -16,6 +17,8 @@ const TAKE_TEXT: [&str; 23] = [
     "applicationframewindow", "cascadia_hosting_window_class", "chrome_", "consolewindowclass", "edit", "gdkwindow", "hwndwrapper", "internet explorer", "mintty", "mozilla", "notepad", "opusapp", "putty",
     "qt", "richedit", "saluframe", "scintilla", "sunawt", "windows.ui", "windowsforms10.combobox", "windowsforms10.edit", "windowsforms10.richedit", "wxwindow",
 ];
+
+const CONSOLE: &str = "ConsoleWindowClass";
 
 static LAST: Mutex<Option<Window>> = Mutex::new(None);
 
@@ -56,9 +59,7 @@ impl Window {
     }
 
     pub fn takes_text(&self) -> bool {
-        let mut state = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
-        let focused = if unsafe { GetGUIThreadInfo(self.thread(), &mut state) } != 0 { state.hwndFocus } else { ptr::null_mut() };
-        [focused, self.handle()].into_iter().filter(|window| !window.is_null()).any(|window| takes_text(&class(window)))
+        [focused(self.handle()), self.handle()].into_iter().filter(|window| !window.is_null()).any(|window| takes_text(&class(window)))
     }
 
     fn program(&self) -> String {
@@ -66,10 +67,24 @@ impl Window {
     }
 }
 
+fn focused(window: HWND) -> HWND {
+    let mut state = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+    if unsafe { GetGUIThreadInfo(GetWindowThreadProcessId(window, ptr::null_mut()), &mut state) } != 0 { state.hwndFocus } else { ptr::null_mut() }
+}
+
+pub fn layout(window: HWND) -> HKL {
+    let reads_keys = Some(focused(window)).filter(|focused| !focused.is_null()).unwrap_or(window);
+    unsafe { GetKeyboardLayout(GetWindowThreadProcessId(reads_keys, ptr::null_mut())) }
+}
+
 fn class(window: HWND) -> String {
     let mut name = [0u16; 256];
     let length = unsafe { GetClassNameW(window, name.as_mut_ptr(), name.len() as i32) };
     String::from_utf16_lossy(&name[..usize::try_from(length).unwrap_or(0)])
+}
+
+pub fn hides_layout(window: HWND) -> bool {
+    class(window) == CONSOLE
 }
 
 fn takes_text(class: &str) -> bool {

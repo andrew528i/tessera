@@ -310,11 +310,15 @@ impl Browser {
         match self {
             Self::Firefox => &[
                 ".mozilla/firefox",
+                ".config/mozilla/firefox",
                 "snap/firefox/common/.mozilla/firefox",
+                "snap/firefox/common/.config/mozilla/firefox",
                 ".var/app/org.mozilla.firefox/.mozilla/firefox",
+                ".var/app/org.mozilla.firefox/config/mozilla/firefox",
             ],
             Self::LibreWolf => &[
                 ".librewolf",
+                ".config/librewolf/librewolf",
                 "snap/librewolf/common/.librewolf",
                 ".var/app/io.gitlab.librewolf-community/.librewolf",
             ],
@@ -1010,10 +1014,15 @@ fn logins_modified(path: &Path) -> u64 {
         .unwrap_or(0)
 }
 
+fn firefox_was_used(base: &Path) -> bool {
+    base.join("profiles.ini").is_file()
+        || std::fs::read_dir(profile_folder(base)).into_iter().flatten().flatten().any(|entry| ["prefs.js", "logins.json", "key4.db"].iter().any(|name| entry.path().join(name).is_file()))
+}
+
 fn firefox_any_profile(home: &Path, browser: Browser) -> Option<PathBuf> {
     for base in browser.desktop_profile_bases() {
         let base = home.join(base);
-        if !base.is_dir() {
+        if !firefox_was_used(&base) {
             continue;
         }
         let mut profiles: Vec<(PathBuf, bool)> = Vec::new();
@@ -1097,7 +1106,7 @@ fn chrome_preferred_profile(home: &Path, browser: Browser) -> Option<PathBuf> {
             found_here = true;
             candidates.push((path == default, file_modified(&path.join("Login Data")), path));
         }
-        if !found_here {
+        if !found_here && (default.is_dir() || base.join("Local State").is_file()) {
             let path = if default.is_dir() { default } else { base };
             let key = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
             if seen.insert(key) {

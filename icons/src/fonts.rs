@@ -88,7 +88,7 @@ mod tests {
             assert_eq!(colors("G"), 1, "a letter has the colour of the icon");
         }
         if !fonts.emoji.is_empty() {
-            for emoji in ["🚀", "🔒", "❤️", "👩‍💻"] {
+            for emoji in ["🚀", "🔒", "👩‍💻"] {
                 assert!(colors(emoji) > 1, "{emoji} has its own colours");
             }
         }

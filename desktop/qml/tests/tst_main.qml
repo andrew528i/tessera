@@ -474,6 +474,12 @@ TestCase {
         openHiddenSpaces()
         verify(!named("settingsScroll").visible)
         verify(named("hiddenNewPasswordField").activeFocus, "the first field is focused")
+        for (const key of [Qt.Key_Tab, Qt.Key_Return]) {
+            keyClick(key)
+            verify(named("hiddenRepeatPasswordField").activeFocus, "Tab and Enter lead to the repeat")
+            keyClick(Qt.Key_Backtab)
+            verify(named("hiddenNewPasswordField").activeFocus)
+        }
         named("hiddenNewPassword").field.text = "quiet hidden"
         named("hiddenDeletePassword").field.text = "old hidden"
         keyClick(Qt.Key_Escape)
@@ -4042,6 +4048,62 @@ TestCase {
         compare(named("welcome").restorePath, "/tmp/other.tessera")
         verify(named("restoreError").text === "", "another file starts afresh")
         main.welcomeMode = "choices"
+        settle()
+    }
+
+    function typed(text) {
+        for (const letter of text) {
+            keyClick(letter)
+        }
+    }
+
+    function test_tab_leads_from_password_to_password_and_never_uncovers_one() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        main.welcomeMode = "choices"
+        settle()
+        press("welcomeCreateButton")
+        tryVerify(() => named("createPasswordField").activeFocus, 3000, "the first field has the cursor")
+        typed("made-up horse")
+        keyClick(Qt.Key_Tab)
+        verify(named("createRepeatField").activeFocus, "Tab leads to the repeat")
+        typed("made-up horse")
+        compare(named("createPassword").text, "made-up horse")
+        compare(named("createRepeat").text, "made-up horse")
+        verify(!named("createPassword").echo && !named("createRepeat").echo, "nothing is uncovered")
+        keyClick(Qt.Key_Backtab)
+        verify(named("createPasswordField").activeFocus, "and back")
+        keyClick(Qt.Key_Return)
+        verify(named("createRepeatField").activeFocus, "Enter leads on too")
+        const created = fake.count("initVault")
+        keyClick(Qt.Key_Return)
+        compare(fake.count("initVault"), created + 1, "Enter in the last field creates the vault")
+        mouseClick(named("createPasswordReveal"))
+        verify(named("createPassword").echo, "the eye works by mouse")
+        verify(named("createPasswordReveal").Accessible.name.length > 0)
+        main.welcomeMode = "choices"
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        settle()
+        main.openChangePassword()
+        tryVerify(() => named("changeCurrentField") !== null && named("changeCurrentField").activeFocus, 3000, "the current password has the cursor")
+        typed("an old horse")
+        keyClick(Qt.Key_Tab)
+        typed("a new horse")
+        keyClick(Qt.Key_Tab)
+        typed("a new horse")
+        compare([named("changeCurrent").text, named("changeNew").text, named("changeRepeat").text], ["an old horse", "a new horse", "a new horse"])
+        verify(!named("changeCurrent").echo && !named("changeNew").echo && !named("changeRepeat").echo)
+        named("changeNew").text = ""
+        named("changeRepeat").text = ""
+        keyClick(Qt.Key_Backtab)
+        keyClick(Qt.Key_Backtab)
+        verify(named("changeCurrentField").activeFocus)
+        keyClick(Qt.Key_Return)
+        verify(named("changeNewField").activeFocus, "Enter leads from field to field")
+        keyClick(Qt.Key_Return)
+        verify(named("changeRepeatField").activeFocus)
+        main.changePasswordOpen = false
         settle()
     }
 

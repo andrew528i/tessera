@@ -92,6 +92,11 @@ OverlayTestCase {
         click(reveal)
         verify(!root.showMasterPassword)
         const password = child("masterPasswordField")
+        click(password)
+        keyClick(Qt.Key_Tab)
+        verify(!password.activeFocus && !reveal.activeFocus, "Tab passes the button that uncovers the password")
+        keyClick(Qt.Key_Backtab)
+        verify(password.activeFocus)
         password.text = "master secret"
         click(child("unlockButton"))
         compare(unlockPasswords, ["master secret"])

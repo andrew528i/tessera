@@ -2163,6 +2163,7 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     height: 30
                     compact: true
+                    focusPolicy: Qt.NoFocus
                     fontSize: theme.fontTiny
                     text: window.showMasterPassword ? qsTr("Hide") : qsTr("Show")
                     onClicked: window.showMasterPassword = !window.showMasterPassword

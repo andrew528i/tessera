@@ -65,6 +65,7 @@ ColumnLayout {
             objectName: labeledRoot.objectName.length > 0 ? labeledRoot.objectName + "Reveal" : ""
             variant: "quiet"
             flush: true
+            focusPolicy: Qt.NoFocus
             iconName: labeledRoot.echo ? "eyeOff" : "eye"
             iconSize: 16
             Layout.alignment: Qt.AlignVCenter

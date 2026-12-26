@@ -173,7 +173,7 @@ FocusScope {
                         secret: true
                         issue: text.length > 0 && text.length < 8 ? qsTr("The hidden password needs at least 8 characters") : ""
                         onEdited: hiddenRoot.createError = ""
-                        onAccepted: hiddenRoot.submitCreate()
+                        onAccepted: repeatPassword.field.forceActiveFocus()
                     }
                     LabeledField {
                         id: repeatPassword

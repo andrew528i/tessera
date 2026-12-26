@@ -276,6 +276,7 @@ class Chain {
           return null;
         }
         if (step.key === "Enter") {
+          this.entered = world.now;
           await this.page.promise(step.outcome ?? "next");
           this.note();
         }
@@ -854,7 +855,7 @@ class Chain {
     const { world } = this;
     const asking = this.asks();
     const consent = this.consents.at(-1);
-    if (consent && this.able && this.step.op === "answer" && consent.steps === this.log.length - 1 && consent.at - Math.max(this.reloaded ?? -Infinity, this.submissions.at(-1)?.at ?? -Infinity) > HAND && consent.submission && !(this.wrote > consent.at) && !this.held(consent.submission) && !asking && !this.tab.notice()?.title.startsWith(LOST)) {
+    if (consent && this.able && this.step.op === "answer" && consent.steps === this.log.length - 1 && consent.at - Math.max(this.reloaded ?? -Infinity, this.entered ?? -Infinity) > HAND && consent.submission && !(this.wrote > consent.at) && !this.held(consent.submission) && !asking && !this.tab.notice()?.title.startsWith(LOST)) {
       this.breach("answer-lost", `the answer to "${consent.notice.trim()}" was given and the password ${consent.submission.password} is nowhere`);
     }
     const sent = this.submissions.at(-1);

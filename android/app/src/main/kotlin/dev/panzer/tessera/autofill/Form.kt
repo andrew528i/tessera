@@ -66,6 +66,9 @@ data class Form(
         private const val DIALOG_TITLE = "alertTitle"
         private const val PAGE_TITLE = "collapsing_toolbar"
         private const val MAX_SCREEN_TEXT = 4000
+        private val CODED_ATTRIBUTES = setOf("type", "autocomplete", "inputmode", "maxlength", "name", "id")
+        private val CODE = Regex("[A-Za-z0-9_.:\\[\\] -]{1,48}")
+        private val DIGIT = Regex("[0-9]")
 
         fun peekTarget(structure: AssistStructure): Target? {
             var domain: String? = null
@@ -152,7 +155,7 @@ data class Form(
             val buttonText = buttonTexts.joinToString(" ")
             val neutral = fields.map { node -> neutral(node, node === focused) }
             val verdict = classifyForm(AutofillForm(neutral, screen, buttonText, manual, previous.map { it.joinToString(",") }, previousModes, structure.activityComponent?.className.orEmpty()))
-            if (!quiet) describe(structure.activityComponent?.flattenToShortString(), fields, verdict, cards, domain, focused, manual, screen.lowercase(), verdict.notes.joinToString("; "))
+            if (!quiet) describe(structure.activityComponent?.flattenToShortString(), fields, verdict, cards, domain, focused, manual, screen.length, verdict.notes.joinToString("; "))
             val login = verdict.login?.let { fields[it.toInt()] }
             val usernames = verdict.usernames.map { fields[it.toInt()] }
             val passwords = verdict.passwords.map { fields[it.toInt()] }
@@ -260,6 +263,15 @@ data class Form(
             AutofillScreen.UNKNOWN -> "unknown"
         }
 
+        internal fun markup(tag: String, attributes: List<Pair<String, String?>>): String =
+            tag + attributes.joinToString(prefix = "[", postfix = "]") { (name, value) -> if (name.lowercase() in CODED_ATTRIBUTES) "$name=${coded(value)}" else name }
+
+        private fun coded(value: String?): String = when {
+            value.isNullOrEmpty() -> ""
+            CODE.matches(value) -> value.replace(DIGIT, "#")
+            else -> "other"
+        }
+
         private fun describe(
             activity: String?,
             fields: List<AssistStructure.ViewNode>,
@@ -268,20 +280,20 @@ data class Form(
             domain: String?,
             focused: AssistStructure.ViewNode?,
             manual: Boolean,
-            screen: String,
+            screen: Int,
             notes: String,
         ) {
             val described = fields.mapIndexed { index, node ->
                 val html = node.htmlInfo?.let { info ->
-                    info.tag + info.attributes.orEmpty().filter { it.first.lowercase() != "value" }.joinToString(prefix = "[", postfix = "]") { "${it.first}=${it.second}" }
+                    markup(info.tag, info.attributes.orEmpty().map { it.first to it.second })
                 }
-                "  field role=${roleName(verdict.roles[index])} why=${verdict.reasons[index]} focused=${node === focused} id=${node.idEntry} class=${node.className} hints=${node.autofillHints?.joinToString()} " +
-                    "inputType=0x${Integer.toHexString(node.inputType)} maxLength=${node.maxTextLength} hint=${node.hint} label=${node.contentDescription} filled=${node.autofillValue?.let { it.isText && it.textValue.isNotEmpty() } == true} html=$html"
+                "  field role=${roleName(verdict.roles[index])} why=${verdict.reasons[index]} focused=${node === focused} id=${node.idEntry} class=${node.className} hints=${node.autofillHints?.joinToString { coded(it) }} " +
+                    "inputType=0x${Integer.toHexString(node.inputType)} maxLength=${node.maxTextLength} hint=${node.hint?.length ?: 0} label=${node.contentDescription?.length ?: 0} filled=${node.autofillValue?.let { it.isText && it.textValue.isNotEmpty() } == true} html=$html"
             }.joinToString("\n")
-            val cardLines = cards.joinToString("") { (part, node) -> "\n  card part=$part focused=${node === focused} id=${node.idEntry} hints=${node.autofillHints?.joinToString()} list=${node.autofillType == View.AUTOFILL_TYPE_LIST}" }
+            val cardLines = cards.joinToString("") { (part, node) -> "\n  card part=$part focused=${node === focused} id=${node.idEntry} hints=${node.autofillHints?.joinToString { coded(it) }} list=${node.autofillType == View.AUTOFILL_TYPE_LIST}" }
             Diagnostics.log(
                 "autofill",
-                "form activity=$activity domain=$domain manual=$manual fields=${fields.size} cards=${cards.size} hiddenLogins=0 ${screenName(verdict.screen)} steps=${verdict.steps} notes=$notes screen=${screen.take(160)}\n$described$cardLines",
+                "form activity=$activity domain=$domain manual=$manual fields=${fields.size} cards=${cards.size} hiddenLogins=0 ${screenName(verdict.screen)} steps=${verdict.steps} notes=$notes text=$screen\n$described$cardLines",
             )
         }
 

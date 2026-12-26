@@ -8,6 +8,8 @@ use crate::clock::now_millis;
 pub const LIMIT: u64 = 512 * 1024;
 const CURRENT: &str = "tessera.log";
 const PREVIOUS: &str = "tessera.1.log";
+const CLEANED: &str = "tessera.log.new";
+const SCREEN: &str = " screen=";
 const DAY_MILLIS: u64 = 86_400_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,6 +46,25 @@ impl Journal {
         OpenOptions::new().create(true).append(true).open(current)?.write_all(line.as_bytes())
     }
 
+    pub fn forget_screens(&self) -> io::Result<()> {
+        let _writing = self.writing.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let cleaned = self.folder.join(CLEANED);
+        for name in [PREVIOUS, CURRENT] {
+            let file = self.folder.join(name);
+            let Ok(text) = fs::read(&file) else { continue };
+            let Some(text) = without_screens(&text) else { continue };
+            let written = fs::File::create(&cleaned).and_then(|mut file| {
+                file.write_all(&text)?;
+                file.sync_all()
+            });
+            if let Err(error) = written.and_then(|()| fs::rename(&cleaned, &file)) {
+                let _ = fs::remove_file(&cleaned);
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+
     pub fn records(&self) -> Vec<Record> {
         let _writing = self.writing.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut records: Vec<Record> = [PREVIOUS, CURRENT]
@@ -54,6 +75,29 @@ impl Journal {
         records.reverse();
         records
     }
+}
+
+fn without_screens(text: &[u8]) -> Option<Vec<u8>> {
+    let mut kept = Vec::with_capacity(text.len());
+    let mut quoting = false;
+    for line in text.split_inclusive(|byte| *byte == b'\n') {
+        let shown = String::from_utf8_lossy(line);
+        let heading = heading(shown.trim_end());
+        if quoting && heading.is_none() && !shown.starts_with("  field role=") && !shown.starts_with("  card part=") {
+            continue;
+        }
+        quoting = false;
+        let at = heading.filter(|record| record.area == "autofill" && record.message.starts_with("form activity=")).and_then(|_| line.windows(SCREEN.len()).position(|part| part == SCREEN.as_bytes()));
+        match at {
+            Some(at) => {
+                kept.extend_from_slice(&line[..at]);
+                kept.push(b'\n');
+                quoting = true;
+            }
+            None => kept.extend_from_slice(line),
+        }
+    }
+    (kept != text).then_some(kept)
 }
 
 fn parse(text: &str) -> Vec<Record> {
@@ -163,6 +207,48 @@ mod tests {
         assert!(records.len() < 12, "the oldest records are dropped");
         assert!(records.windows(2).all(|pair| pair[0].millis > pair[1].millis), "newest first across both files");
         assert!(folder.path().read_dir().unwrap().count() == 2, "never more than two files");
+    }
+
+    #[test]
+    fn the_quoted_screens_of_older_records_go_and_everything_else_stays() {
+        let folder = tempfile::tempdir().unwrap();
+        let journal = Journal::new(folder.path(), LIMIT);
+        let form = |screen: &str| format!("form activity=a/.B domain=null notes=no sign-in signal screen={screen}\n  field role=Code why=code id=pin\n  card part=NUMBER id=n");
+        journal.write_at(1_000, "sync", "with 1 devices, screen=off is no quote").unwrap();
+        journal.write_at(2_000, "autofill", &form("hello anna\n\nyour code is 482913\nbalance 1204.50")).unwrap();
+        journal.write_at(3_000, "autofill", "offered target=a.b generator=false").unwrap();
+        fs::rename(folder.path().join(CURRENT), folder.path().join(PREVIOUS)).unwrap();
+        journal.write_at(4_000, "autofill", "form activity=a/.B notes=n screen=setup key jbsw y3dp").unwrap();
+        journal.write_at(5_000, "crash", "main: boom\n\tat Foo.bar").unwrap();
+        fs::write(folder.path().join(CLEANED), "left by a run that was killed").unwrap();
+
+        journal.forget_screens().unwrap();
+        let messages: Vec<String> = journal.records().into_iter().map(|record| record.message).collect();
+        assert_eq!(
+            messages,
+            [
+                "main: boom\n\tat Foo.bar",
+                "form activity=a/.B notes=n",
+                "offered target=a.b generator=false",
+                "form activity=a/.B domain=null notes=no sign-in signal\n  field role=Code why=code id=pin\n  card part=NUMBER id=n",
+                "with 1 devices, screen=off is no quote",
+            ]
+        );
+        assert_eq!(folder.path().read_dir().unwrap().count(), 2, "nothing is left over");
+        let before = fs::read(folder.path().join(CURRENT)).unwrap();
+        journal.forget_screens().unwrap();
+        assert_eq!(fs::read(folder.path().join(CURRENT)).unwrap(), before, "a clean log is not touched again");
+    }
+
+    #[test]
+    fn a_log_that_cannot_be_rewritten_stays_whole() {
+        let folder = tempfile::tempdir().unwrap();
+        let journal = Journal::new(folder.path(), LIMIT);
+        journal.write_at(1_000, "autofill", "form activity=a/.B screen=anna").unwrap();
+        fs::create_dir(folder.path().join(CLEANED)).unwrap();
+        let before = fs::read(folder.path().join(CURRENT)).unwrap();
+        assert!(journal.forget_screens().is_err());
+        assert_eq!(fs::read(folder.path().join(CURRENT)).unwrap(), before);
     }
 
     #[test]

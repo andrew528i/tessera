@@ -2684,3 +2684,18 @@ fn every_record_of_a_hidden_space_sits_on_a_row_a_plain_vault_has_too() {
     }
     assert!(leaks.is_empty(), "these records show that a hidden space exists: {leaks:?}");
 }
+
+#[test]
+fn every_hidden_space_is_told_apart_and_the_ordinary_one_has_no_mark() {
+    let (fixture, mut vault) = fixture(Some(HIDDEN));
+    assert_eq!(vault.hidden_root(), None, "the ordinary space says nothing about hidden ones");
+    let other = b"another secret battery";
+    vault.create_hidden_space(ORDINARY, other).unwrap();
+    assert_eq!(vault.hidden_root(), None);
+    drop(vault);
+    let mark = |password: &[u8]| Vault::unlock(&fixture.path, password).unwrap().hidden_root();
+    let first = mark(HIDDEN);
+    assert!(first.is_some());
+    assert_eq!(mark(HIDDEN), first, "the mark stays the same from one unlock to the next");
+    assert_ne!(mark(other), first);
+}

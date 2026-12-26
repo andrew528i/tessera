@@ -193,7 +193,8 @@ fun EditScreen(
     val groups by vault.groups.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val draftKey = remember { if (id != null) "edit:$id" else "new:${newKind.name}:${generatedId.orEmpty()}:${newGroupId.orEmpty()}" }
-    val restored = remember { EditDrafts.get(draftKey) }
+    val space = remember { vault.space }
+    val restored = remember { EditDrafts.get(draftKey, space) }
     val stage by vault.stage.collectAsStateWithLifecycle()
     var kind by remember { mutableStateOf(restored?.kind ?: newKind) }
     var title by remember { mutableStateOf(restored?.title ?: "") }
@@ -279,7 +280,7 @@ fun EditScreen(
 
     fun cancel() {
         finished[0] = true
-        EditDrafts.clear(draftKey)
+        EditDrafts.clear(draftKey, space)
         onCancel()
     }
 
@@ -339,26 +340,26 @@ fun EditScreen(
     DisposableEffect(draftKey) {
         onDispose {
             if (vault.stage.value == Stage.Locked && !finished[0]) {
-                app.pendingRoute = route()
+                app.comeBack(space, route())
             }
             if (!finished[0]) {
                 val value = latestDraft.value
                 val changed = value.loaded && (id == null || value.title.trim() != value.baseline[TITLE].orEmpty().trim() ||
                     kindFields.getValue(value.kind).any { value.values[it.name].orEmpty().trim() != value.baseline[it.name].orEmpty().trim() } ||
                     value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey || value.markdown != null)
-                if (changed) EditDrafts.save(draftKey, value) else EditDrafts.clear(draftKey)
+                if (changed) EditDrafts.save(draftKey, value, space) else EditDrafts.clear(draftKey, space)
             }
         }
     }
 
     LaunchedEffect(stage) {
         if (stage == Stage.Locked && !finished[0] && loaded) {
-            app.pendingRoute = route()
+            app.comeBack(space, route())
             val value = draft()
             val changed = id == null || value.title.trim() != value.baseline[TITLE].orEmpty().trim() ||
                 kindFields.getValue(value.kind).any { value.values[it.name].orEmpty().trim() != value.baseline[it.name].orEmpty().trim() } ||
                 value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey || value.markdown != null
-            if (changed) EditDrafts.save(draftKey, value) else EditDrafts.clear(draftKey)
+            if (changed) EditDrafts.save(draftKey, value, space) else EditDrafts.clear(draftKey, space)
         }
     }
 
@@ -461,7 +462,7 @@ fun EditScreen(
                 captured?.let { onMessage(resources.getString(it.message)) }
                 captured = null
                 finished[0] = true
-                EditDrafts.clear(draftKey)
+                EditDrafts.clear(draftKey, space)
                 onDone(saved)
             }.onFailure {
                 captured = null
@@ -755,7 +756,7 @@ fun EditScreen(
                             runCatching { vault.trash(id) }
                                 .onSuccess {
                                     finished[0] = true
-                                    EditDrafts.clear(draftKey)
+                                    EditDrafts.clear(draftKey, space)
                                     onTrashed()
                                     onUndoable(resources.getString(R.string.item_moved_to_trash, trashed)) { vault.restore(id) }
                                 }
@@ -780,7 +781,7 @@ fun EditScreen(
                     TextButton(onClick = {
                         duplicate = null
                         finished[0] = true
-                        EditDrafts.clear(draftKey)
+                        EditDrafts.clear(draftKey, space)
                         onOpen(existing)
                     }, modifier = Modifier.testTag("openExisting")) { Text(stringResource(R.string.edit_open_existing)) }
                 },
@@ -800,7 +801,7 @@ fun EditScreen(
                 busy = false
                 onMessage(resources.getString(R.string.edit_totp_saved_to, label))
                 finished[0] = true
-                EditDrafts.clear(draftKey)
+                EditDrafts.clear(draftKey, space)
                 onDone(target)
             }.onFailure {
                 busy = false

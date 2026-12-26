@@ -80,7 +80,7 @@ class CodeListener : NotificationListenerService() {
             val sender = parsed.sender?.trim()?.takeIf(String::isNotEmpty) ?: service
             val stored = SmsCode(code, sender, now, app = service)
             SmsCodes.remember(stored)
-            Diagnostics.log("codes", "a code arrived from ${service.take(64)}")
+            Diagnostics.log("codes", "a code arrived from ${app.take(64)}")
             val settings = TesseraApplication.of(context).settings.values.first()
             if (settings.smsNotification) CodeNotifications.show(context, stored)
             if (settings.smsRelay) {

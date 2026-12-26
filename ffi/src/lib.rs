@@ -1491,6 +1491,10 @@ impl Tessera {
         lock(&self.vault).as_ref().is_some_and(|vault| vault.space() == tessera_core::Space::Hidden)
     }
 
+    pub fn hidden_space(&self) -> Option<String> {
+        lock(&self.vault).as_ref()?.hidden_root().map(|root| root.to_string())
+    }
+
     pub fn backup_created(&self, backup: Vec<u8>) -> Outcome<u64> {
         Ok(backup::info(&backup)?.created)
     }
@@ -3510,6 +3514,10 @@ impl Journal {
 
     pub fn write(&self, area: String, message: String) -> Outcome<()> {
         self.0.write(&area, &message).map_err(|error| TesseraError::Internal { detail: error.to_string() })
+    }
+
+    pub fn forget_screens(&self) -> Outcome<()> {
+        self.0.forget_screens().map_err(|error| TesseraError::Internal { detail: error.to_string() })
     }
 
     pub fn records(&self) -> Vec<JournalRecord> {

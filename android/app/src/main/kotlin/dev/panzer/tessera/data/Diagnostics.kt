@@ -30,6 +30,8 @@ object Diagnostics {
             if (!hiddenOpen) write("crash", "${thread.name}: ${Log.getStackTraceString(error)}")
             previous?.uncaughtException(thread, error)
         }
+        val cleaning = runCatching { journal?.forgetScreens() }.exceptionOrNull()
+        if (cleaning != null) log("app", "could not clean the older records", cleaning)
         log("app", "started")
     }
 

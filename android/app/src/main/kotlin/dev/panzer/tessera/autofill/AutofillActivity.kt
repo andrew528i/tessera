@@ -500,7 +500,7 @@ class AutofillActivity : SheetActivity() {
                     Confirmation(shown, shownName, if (updated) SaveResult.UPDATED_PASSWORD else SaveResult.CREATED, record = record, destination = destination)
                 } else if (form.network != null) {
                     val saved = TesseraAutofillService.saveNetwork(this@AutofillActivity, form.target, form.network!!, password)
-                    Diagnostics.log("autofill", "saved: ${TesseraAutofillService.savedMessage(this@AutofillActivity, saved)}")
+                    Diagnostics.log("autofill", "saved: ${saved.result.name.lowercase()}")
                     Confirmation(saved.title.ifEmpty { site }, null, saved.result, saved = saved)
                 } else {
                     val match = TesseraAutofillService.match(this@AutofillActivity, form.target, name, password, form.current, form.registration, changing, RecentLogins.recall(form.target)?.entryId)
@@ -538,7 +538,7 @@ class AutofillActivity : SheetActivity() {
                         update,
                         group,
                     )
-                    Diagnostics.log("autofill", "saved: ${TesseraAutofillService.savedMessage(this@AutofillActivity, saved)}")
+                    Diagnostics.log("autofill", "saved: ${saved.result.name.lowercase()}")
                     val shownName = if (SavedOutcomes.updated(saved.result)) vault.entries.value.firstOrNull { it.id == saved.id }?.username ?: name else name
                     Confirmation(saved.title.ifEmpty { site }, shownName, saved.result, saved = saved, snapshot = snapshot, destination = destination)
                 }
@@ -805,7 +805,7 @@ class AutofillActivity : SheetActivity() {
         fun pick(result: SaveDestination) {
             chosen = result
             picking = false
-            if (result is SaveDestination.New) lifecycleScope.launch(Dispatchers.Main.immediate) { app.settings.setSaveGroup(result.groupId) }
+            if (result is SaveDestination.New && !vault.isHidden()) lifecycleScope.launch(Dispatchers.Main.immediate) { app.settings.setSaveGroup(result.groupId) }
         }
         if (creatingGroup) {
             val veil = remember { Veil() }
@@ -1199,7 +1199,7 @@ class AutofillActivity : SheetActivity() {
                             group,
                         )
                     }
-                    Diagnostics.log("autofill", "saved: ${TesseraAutofillService.savedMessage(this@AutofillActivity, saved)}")
+                    Diagnostics.log("autofill", "saved: ${saved.result.name.lowercase()}")
                     val shownName = if (SavedOutcomes.updated(saved.result)) vault.entries.value.firstOrNull { it.id == saved.id }?.username ?: name else if (form.network != null) null else name
                     Confirmation(saved.title.ifEmpty { site }, shownName, saved.result, saved = saved, snapshot = snapshot, destination = destination)
                 }

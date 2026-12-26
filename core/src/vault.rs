@@ -759,6 +759,10 @@ impl Vault {
         self.space
     }
 
+    pub fn hidden_root(&self) -> Option<Id> {
+        self.hidden.as_ref().filter(|_| self.space == Space::Hidden).map(|hidden| hidden.root)
+    }
+
     pub(crate) fn aux_item(&self) -> Result<Option<Item>> {
         let header = self.header()?;
         let rows = replica::siblings(&self.db, hidden::aux_id(header.vault))?;

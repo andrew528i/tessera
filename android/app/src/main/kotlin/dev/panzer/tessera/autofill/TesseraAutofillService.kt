@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.toArgb
 import dev.panzer.tessera.BuildConfig
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.data.Vault
 import dev.panzer.tessera.data.CodeNotifications
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.AppIcons
@@ -226,7 +227,7 @@ class TesseraAutofillService : AutofillService() {
         val target = state?.let { Target(it.getString(STATE_DOMAIN), it.getString(STATE_PACKAGE)) } ?: return
         if (chosen.isNotEmpty()) TesseraApplication.of(this).vault.touchSession(target)
         if (!TesseraApplication.of(this).vault.isHidden()) cards.lastOrNull()?.let { card -> RecentCards.remember(target, card) }
-        logins.lastOrNull()?.let { login -> RecentLogins.remember(target, login.substringAfter(ENTRY_SEPARATOR, ""), login.substringBefore(ENTRY_SEPARATOR)) }
+        logins.lastOrNull()?.let { login -> rememberLogin(TesseraApplication.of(this).vault, target, login) }
     }
 
     private suspend fun respond(found: Form, request: FillRequest, previous: List<Form>): FillResponse? {
@@ -301,7 +302,7 @@ class TesseraAutofillService : AutofillService() {
                 return@forEach
             }
             val presentation = inline.next(entry.title, fills(entry, filling), icon = entryTile(this, entry.title, entry.urls))
-            val id = ENTRY_DATASET + entry.id + ENTRY_SEPARATOR + entry.username.orEmpty()
+            val id = ENTRY_DATASET + entry.id + if (vault.isHidden()) "" else ENTRY_SEPARATOR + entry.username.orEmpty()
             val covers = filling.usernames.any() && !entry.username.isNullOrEmpty() || filling.passwords.any() && entry.hasPassword || filling.codes.any() && entry.hasTotp
             if (!covers) {
                 Diagnostics.log("autofill", "no dataset for an entry: it has nothing for fields usernames=${filling.usernames.size} passwords=${filling.passwords.size}")
@@ -501,6 +502,12 @@ class TesseraAutofillService : AutofillService() {
         private const val STATE_DOMAIN = "domain"
         private const val STATE_PACKAGE = "package"
 
+        internal fun rememberLogin(vault: Vault, target: Target, login: String) {
+            val id = login.substringBefore(ENTRY_SEPARATOR)
+            val name = if (ENTRY_SEPARATOR in login) login.substringAfter(ENTRY_SEPARATOR) else (vault.entries.value.firstOrNull { it.id == id } ?: return).username
+            RecentLogins.remember(target, name, id)
+        }
+
         fun sameTarget(left: Target, right: Target): Boolean {
             if (left.domain != null && right.domain != null) return Matcher.base(left.domain.removePrefix("www.")) == Matcher.base(right.domain.removePrefix("www."))
             if (left.packageName != null && right.packageName != null) return left.packageName == right.packageName
@@ -635,7 +642,7 @@ class TesseraAutofillService : AutofillService() {
             val plan = match(context, target, name, password, current, signup, changing, picked, asNew)
             Diagnostics.log(
                 "autofill",
-                "save matched ${plan.title ?: "nothing"} because ${plan.reason}, of ${plan.related} logins of this target, changing=$changing signup=$signup new=$asNew update=$update group=$group",
+                "save matched=${plan.id != null} because ${plan.reason}, of ${plan.related} logins of this target, changing=$changing signup=$signup new=$asNew update=$update group=$group",
             )
             val title = Matcher.title(context, target)
             val saved = vault.saveLogin(target.domain, target.packageName, target.viaApp, title, name, password, current, signup && !changing, changing, picked, asNew, update, group, verified)

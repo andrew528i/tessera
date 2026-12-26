@@ -208,7 +208,8 @@ class QuickActivity : SheetActivity() {
             Text(details.entry.title, style = MaterialTheme.typography.titleLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconAction(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.quick_open), {
                 TesseraApplication.of(this@QuickActivity).expectingReturn = true
-                startActivity(Intent(this@QuickActivity, MainActivity::class.java).putExtra(MainActivity.OPEN_ITEM, id))
+                TesseraApplication.of(this@QuickActivity).choose(id)
+                startActivity(Intent(this@QuickActivity, MainActivity::class.java).setAction(MainActivity.OPEN_CHOSEN))
                 finish()
             }, tint = Palette.accent, tag = "quickOpen")
         }

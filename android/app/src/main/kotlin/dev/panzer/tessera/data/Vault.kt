@@ -95,6 +95,8 @@ import uniffi.tessera.maskedValue
 
 enum class Stage { Unpaired, Locked, Unlocked }
 
+const val ORDINARY_SPACE = ""
+
 sealed interface DeletionTarget {
     data class Move(val group: String?) : DeletionTarget
     data object Trash : DeletionTarget
@@ -151,6 +153,10 @@ class Vault(
     private var backfill: Job? = null
     private val serving = Mutex()
     private val syncing = Mutex()
+    @Volatile var space: String = ORDINARY_SPACE
+        private set
+    internal var spaceOpened: (String) -> Unit = {}
+    internal var vaultLeft: () -> Unit = {}
     @Volatile internal var beforeSync: (suspend () -> Unit)? = null
     @Volatile private var hiddenOpen = false
         set(value) {
@@ -242,6 +248,7 @@ class Vault(
             ConfirmedSaves.clear()
             PendingGenerated.clearAll()
             BrowserDomains.clear()
+            _lockedNotice.value = null
             File(context.cacheDir, Diagnostics.SHARED).deleteRecursively()
         }
         _entries.value = emptyList()
@@ -440,6 +447,7 @@ class Vault(
             locked.clear()
         }
         settings.forgetVault()
+        vaultLeft()
         Diagnostics.log("vault", "this phone left its vault and was reset")
         lastSpaceHidden = false
         forget()
@@ -469,10 +477,14 @@ class Vault(
 
     private suspend fun opened() {
         _joinedThrough.value = null
-        val hiddenBefore = hiddenOpen || lastSpaceHidden
+        val spaceBefore = space.takeIf { lastSpaceKnown }
         hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
         lastSpaceHidden = hiddenOpen
         lastSpaceKnown = true
+        space = call { it.hiddenSpace() } ?: ORDINARY_SPACE
+        val moved = spaceBefore != null && spaceBefore != space
+        if (moved) leaveSpace(spaceBefore != ORDINARY_SPACE)
+        spaceOpened(space)
         if (hiddenOpen) history.keepUnsaved() else history.keepSaved()
         history.allowMemory()
         call { it.purgeExpired() }
@@ -481,13 +493,25 @@ class Vault(
         reload()
         _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
         _held.value = withContext(Dispatchers.IO) { locked.load().filter { it.held } }
-        if (!hiddenOpen && hiddenBefore) {
-            RecentLogins.clear()
-            RecentCards.clear()
-            ConfirmedSaves.clear()
-            PendingGenerated.clearAll()
-            BrowserDomains.clear()
-        }
+        if (!hiddenOpen) forgetForeignGroup()
+        if (moved && _stage.value == Stage.Unlocked) _unlock.value = Random.nextLong()
+    }
+
+    private fun leaveSpace(hidden: Boolean) {
+        openings.clear()
+        searchOrders.clear()
+        if (!hidden) return
+        RecentLogins.clear()
+        RecentCards.clear()
+        ConfirmedSaves.clear()
+        PendingGenerated.clearAll()
+        BrowserDomains.clear()
+        _lockedNotice.value = null
+    }
+
+    private suspend fun forgetForeignGroup() {
+        val kept = settings.values.first().saveGroup
+        if (kept.isNotEmpty() && _groups.value.none { it.id == kept }) settings.setSaveGroup(null)
     }
 
     fun isHidden(): Boolean = hiddenOpen
@@ -927,7 +951,7 @@ class Vault(
     }
 
     fun markUsed(id: String) {
-        if (!isOpen()) return
+        if (!isOpen() || _entries.value.none { it.id == id }) return
         val quiet = hiddenOpen
         scope.launch {
             runCatching {

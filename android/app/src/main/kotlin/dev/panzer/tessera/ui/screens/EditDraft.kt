@@ -1,5 +1,6 @@
 package dev.panzer.tessera.ui.screens
 
+import dev.panzer.tessera.data.ORDINARY_SPACE
 import uniffi.tessera.Kind
 import uniffi.tessera.Tag
 
@@ -27,16 +28,21 @@ internal data class EditDraft(
     val markdownResolved: Boolean = false,
     val notesProtected: Boolean = false,
 )
+
 internal object EditDrafts {
-    private val drafts = mutableMapOf<String, EditDraft>()
+    private data class Place(val key: String, val space: String)
 
-    fun get(key: String): EditDraft? = drafts[key]
+    private val drafts = mutableMapOf<Place, EditDraft>()
 
-    fun save(key: String, draft: EditDraft) {
-        drafts[key] = draft
+    fun get(key: String, space: String = ORDINARY_SPACE): EditDraft? = drafts[Place(key, space)]
+
+    fun save(key: String, draft: EditDraft, space: String = ORDINARY_SPACE) {
+        drafts[Place(key, space)] = draft
     }
 
-    fun clear(key: String) {
-        drafts.remove(key)
+    fun clear(key: String, space: String = ORDINARY_SPACE) {
+        drafts.remove(Place(key, space))
     }
+
+    fun clear() = drafts.clear()
 }

@@ -252,12 +252,14 @@ impl Desktop {
             eprintln!("{error}");
         }
         let _ = SINK.set(sink.clone());
+        permission::remember();
         cocoa::start(signalled);
         browsers::connect();
         Ok(Self { _instance: instance, sink })
     }
 
     pub fn stop(&self) {
+        permission::remember();
         Service::stop();
     }
 

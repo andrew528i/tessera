@@ -13,6 +13,7 @@ mod ffi {
         pub fn tesseraMacTrash(path: *const c_char) -> bool;
         pub fn tesseraMacFront(with_title: bool) -> *mut c_char;
         pub fn tesseraMacTrusted(ask: bool) -> bool;
+        pub fn tesseraMacBuild() -> *mut c_char;
         pub fn tesseraMacOpenPane(pane: *const c_char);
         pub fn tesseraMacSecureInputOwner() -> c_int;
         pub fn tesseraMacProgramName(pid: c_int) -> *mut c_char;
@@ -98,6 +99,10 @@ pub fn focus_still_in(pid: i32, number: i64) -> bool {
 
 pub fn trusted(ask: bool) -> bool {
     unsafe { ffi::tesseraMacTrusted(ask) }
+}
+
+pub fn build() -> Option<String> {
+    taken(unsafe { ffi::tesseraMacBuild() })
 }
 
 pub fn open_pane(pane: &str) {

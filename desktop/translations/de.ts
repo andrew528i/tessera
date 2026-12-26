@@ -1385,7 +1385,7 @@
     <message>
         <location line="-1" />
         <source>name or email</source>
-        <translation>E-Mail oder Login</translation>
+        <translation>Name oder E-Mail</translation>
     </message>
     <message>
         <location line="+5" />
@@ -1413,7 +1413,7 @@
     <message>
         <location line="+0" />
         <source>as printed on the card</source>
-        <translation>wie auf der Karte aufgedruckt</translation>
+        <translation>Wie auf der Karte</translation>
     </message>
     <message>
         <location line="+4" />
@@ -1541,7 +1541,7 @@
     <message>
         <location line="+0" />
         <source>Write anything</source>
-        <translation>Schreiben Sie etwas</translation>
+        <translation>Text eingeben</translation>
     </message>
     <message>
         <location line="+102" />
@@ -1572,7 +1572,7 @@
     <message>
         <location line="-55" />
         <source>Read a QR code from the screen</source>
-        <translation>Lesen Sie einen QR-Code vom Bildschirm</translation>
+        <translation>QR-Code vom Bildschirm lesen</translation>
     </message>
     <message>
         <location line="-1678" />
@@ -1766,7 +1766,7 @@
     <message>
         <location line="+10" />
         <source>leave empty for an open network</source>
-        <translation>Leer lassen bei offenem WLAN</translation>
+        <translation>Leer bei offenem WLAN</translation>
     </message>
     <message>
         <location line="-1367" />
@@ -1821,7 +1821,7 @@
     <message>
         <location line="-1432" />
         <source>if not the card holder</source>
-        <translation>falls nicht der Karteninhaber</translation>
+        <translation>Falls nicht der Karteninhaber</translation>
     </message>
     <message>
         <location line="+0" />
@@ -1976,12 +1976,12 @@
     <message>
         <location line="+3" />
         <source>%1 min ago</source>
-        <translation>vor %1 Min</translation>
+        <translation>vor %1 Min.</translation>
     </message>
     <message>
         <location line="+4" />
         <source>%1 h ago</source>
-        <translation>vor %1 h</translation>
+        <translation>vor %1 Std.</translation>
     </message>
     <message>
         <location line="+3" />
@@ -2037,7 +2037,7 @@
     <message>
         <location line="+19" />
         <source>Kept, not saved yet</source>
-        <translation>Behalten, noch nicht gespeichert</translation>
+        <translation>Aufbewahrt, noch nicht gespeichert</translation>
     </message>
     <message>
         <location line="+67" />
@@ -2047,7 +2047,7 @@
     <message>
         <location line="+9" />
         <source>Enter or Delete forgets it, Esc keeps it</source>
-        <translation>Enter oder Delete vergisst es, Esc behält es</translation>
+        <translation>Vergessen? Enter: ja, Esc: nein</translation>
     </message>
     <message>
         <location line="+0" />
@@ -2265,17 +2265,17 @@
     <message>
         <location line="+3" />
         <source>%1 min ago</source>
-        <translation>vor %1 Min</translation>
+        <translation>vor %1 Min.</translation>
     </message>
     <message>
         <location line="+3" />
         <source>%1 h ago</source>
-        <translation>vor %1 h</translation>
+        <translation>vor %1 Std.</translation>
     </message>
     <message>
         <location line="+2" />
         <source>%1 d ago</source>
-        <translation>vor %1 d</translation>
+        <translation>vor %1 Tg.</translation>
     </message>
 </context>
 <context>
@@ -2533,7 +2533,7 @@
         <location line="+87" />
         <location line="+75" />
         <source>%1 copied for 15 seconds.</source>
-        <translation>%1 wurde 15 Sekunden lang kopiert.</translation>
+        <translation>%1 für 15 Sekunden kopiert.</translation>
     </message>
     <message>
         <location line="-72" />
@@ -2873,7 +2873,7 @@
     <message>
         <location line="+0" />
         <source>%1 logins</source>
-        <translation>%1 Login</translation>
+        <translation>%1 Logins</translation>
     </message>
     <message>
         <location line="+1" />
@@ -3498,7 +3498,7 @@
     <message>
         <location line="+25" />
         <source>Enter your master password to export.</source>
-        <translation>Geben Sie Ihr Hauptpasswort ein, um zu exportieren.</translation>
+        <translation>Geben Sie Ihr Master-Passwort ein, um zu exportieren.</translation>
     </message>
     <message>
         <location line="+279" />
@@ -3578,7 +3578,7 @@
     <message>
         <location line="+128" />
         <source>Undoing the import…</source>
-        <translation>Den Import rückgängig machen…</translation>
+        <translation>Import wird rückgängig gemacht…</translation>
     </message>
     <message>
         <location line="+0" />
@@ -3923,7 +3923,7 @@
     <message>
         <location line="+1" />
         <source>Open Tessera</source>
-        <translation>In Tessera öffnen</translation>
+        <translation>Tessera öffnen</translation>
     </message>
     <message>
         <location line="+1" />
@@ -3968,22 +3968,22 @@
     <message>
         <location line="+1" />
         <source>{n} min ago</source>
-        <translation>vor {n} Min</translation>
+        <translation>vor {n} Min.</translation>
     </message>
     <message>
         <location line="+1" />
         <source>{n} h ago</source>
-        <translation>vor {n} h</translation>
+        <translation>vor {n} Std.</translation>
     </message>
     <message>
         <location line="+1" />
         <source>{n} d ago</source>
-        <translation>vor {n} d</translation>
+        <translation>vor {n} Tg.</translation>
     </message>
     <message>
         <location line="-28" />
         <source>This computer has no vault yet</source>
-        <translation>Dieser Computer verfügt noch über keinen Tresor</translation>
+        <translation>Dieser Computer hat noch keinen Tresor</translation>
     </message>
     <message>
         <location line="+9" />
@@ -4137,7 +4137,7 @@
     <message>
         <location line="+122" />
         <source>Tessera keeps running in the background. Open it with the shortcut or from the application menu.</source>
-        <translation>Tessera läuft im Hintergrund weiter. Öffnen Sie es mit der Verknüpfung oder über das Anwendungsmenü.</translation>
+        <translation>Tessera läuft im Hintergrund weiter. Öffnen Sie es mit dem Tastenkürzel oder über das Anwendungsmenü.</translation>
     </message>
     <message>
         <location line="+868" />
@@ -4453,7 +4453,7 @@
         <location line="+173" />
         <location line="+36" />
         <source>Hotkeys</source>
-        <translation>Hotkeys</translation>
+        <translation>Tastenkürzel</translation>
     </message>
     <message>
         <location line="-35" />
@@ -4476,7 +4476,7 @@
     <message>
         <location line="-83" />
         <source>Type password</source>
-        <translation>Geben Sie das Passwort ein</translation>
+        <translation>Passwort eintippen</translation>
     </message>
     <message>
         <location line="+0" />
@@ -4491,22 +4491,22 @@
     <message>
         <location line="+3" />
         <source>Type number, expiry, CVV, holder, PIN</source>
-        <translation>Typennummer, Ablaufdatum, CVV, Inhaber, PIN</translation>
+        <translation>Nummer, Ablauf, CVV, Inhaber, PIN</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Copy them instead</source>
-        <translation>Kopieren Sie sie stattdessen</translation>
+        <translation>Kopieren</translation>
     </message>
     <message>
         <location line="+2" />
         <source>Type username</source>
-        <translation>Geben Sie den Benutzernamen ein</translation>
+        <translation>Benutzernamen eintippen</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Type TOTP</source>
-        <translation>Geben Sie TOTP ein</translation>
+        <translation>Code eintippen</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4516,7 +4516,7 @@
     <message>
         <location line="+1" />
         <source>Copy TOTP</source>
-        <translation>TOTP kopieren</translation>
+        <translation>Code kopieren</translation>
     </message>
     <message>
         <location line="+1" />
@@ -4653,7 +4653,7 @@
     <message>
         <location line="+2087" />
         <source>Copy instead</source>
-        <translation>Kopieren Sie stattdessen</translation>
+        <translation>Stattdessen kopieren</translation>
     </message>
     <message>
         <location line="-2084" />
@@ -4747,12 +4747,12 @@
     <message>
         <location line="+142" />
         <source>%1 match in All groups</source>
-        <translation>%1-Übereinstimmung in allen Gruppen</translation>
+        <translation>%1 Treffer in allen Gruppen</translation>
     </message>
     <message>
         <location line="+0" />
         <source>%1 matches in All groups</source>
-        <translation>%1 stimmt mit allen Gruppen überein</translation>
+        <translation>%1 Treffer in allen Gruppen</translation>
     </message>
     <message>
         <location line="+0" />
@@ -4763,7 +4763,7 @@
         <location line="+158" />
         <location line="+99" />
         <source>QR scanned. Select an entry and press Enter to add or replace its TOTP.</source>
-        <translation>QR-gescannt. Wählen Sie einen Eintrag aus und drücken Sie die Eingabetaste, um seinen TOTP hinzuzufügen oder zu ersetzen.</translation>
+        <translation>QR-Code gescannt. Wählen Sie einen Eintrag und drücken Sie Enter, um seinen Einmalcode hinzuzufügen oder zu ersetzen.</translation>
     </message>
     <message>
         <location line="+33" />
@@ -4773,17 +4773,17 @@
     <message>
         <location line="+202" />
         <source>This entry has no TOTP</source>
-        <translation>Dieser Eintrag hat kein TOTP</translation>
+        <translation>Dieser Eintrag hat keinen Einmalcode</translation>
     </message>
     <message>
         <location line="+0" />
         <source>This entry has no %1</source>
-        <translation>Dieser Eintrag hat kein %1</translation>
+        <translation>%1: nicht in diesem Eintrag</translation>
     </message>
     <message>
         <location line="+18" />
         <source>This entry has no URL</source>
-        <translation>Dieser Eintrag hat keine URL</translation>
+        <translation>Dieser Eintrag hat keine Website</translation>
     </message>
     <message>
         <location line="+318" />
@@ -4833,7 +4833,7 @@
     <message>
         <location line="-3" />
         <source>Shortcuts (F1)</source>
-        <translation>Verknüpfungen (F1)</translation>
+        <translation>Tastenkürzel (F1)</translation>
     </message>
     <message>
         <location line="+15" />
@@ -4843,7 +4843,7 @@
     <message>
         <location line="+38" />
         <source>This computer has no vault yet</source>
-        <translation>Dieser Computer verfügt noch über keinen Tresor</translation>
+        <translation>Dieser Computer hat noch keinen Tresor</translation>
     </message>
     <message>
         <location line="+15" />
@@ -4878,7 +4878,7 @@
     <message>
         <location line="+0" />
         <source>%1 min ago</source>
-        <translation>vor %1 Min</translation>
+        <translation>vor %1 Min.</translation>
     </message>
     <message>
         <location line="+118" />
@@ -4903,7 +4903,7 @@
     <message>
         <location line="+6" />
         <source>Ctrl+N adds the first one</source>
-        <translation>Strg+N fügt den ersten hinzu</translation>
+        <translation>Strg+N fügt den ersten Eintrag hinzu</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4913,7 +4913,7 @@
     <message>
         <location line="+1" />
         <source>Ctrl+N adds one here</source>
-        <translation>Strg+N fügt hier eins hinzu</translation>
+        <translation>Strg+N fügt hier einen Eintrag hinzu</translation>
     </message>
     <message>
         <location line="+23" />
@@ -5004,12 +5004,12 @@
     <message>
         <location line="+188" />
         <source>Type the code</source>
-        <translation>Geben Sie den Code ein</translation>
+        <translation>Code eintippen</translation>
     </message>
     <message>
         <location line="+9" />
         <source>Copy the code</source>
-        <translation>Kopieren Sie den Code</translation>
+        <translation>Code kopieren</translation>
     </message>
     <message>
         <location line="-1910" />
@@ -5571,7 +5571,7 @@
     <message>
         <location line="-156" />
         <source>Press the keys, Enter to keep, Esc to cancel</source>
-        <translation>Drücken Sie die Tasten Enter zum Behalten und Esc zum Abbrechen</translation>
+        <translation>Tasten drücken, Enter behält sie, Esc bricht ab</translation>
     </message>
     <message>
         <location line="+162" />
@@ -5583,7 +5583,7 @@
     <message>
         <location line="-380" />
         <source>No shortcut</source>
-        <translation>Keine Abkürzung</translation>
+        <translation>Kein Tastenkürzel</translation>
     </message>
     <message>
         <location line="+176" />
@@ -5598,7 +5598,7 @@
     <message>
         <location line="+46" />
         <source>Desktop shortcut settings</source>
-        <translation>Einstellungen für Desktop-Verknüpfungen</translation>
+        <translation>Tastenkürzel in den Systemeinstellungen</translation>
     </message>
     <message>
         <location line="-39" />
@@ -5661,7 +5661,7 @@
     <message>
         <location line="+9" />
         <source>Clear copied passwords after</source>
-        <translation>Zwischenablage leeren</translation>
+        <translation>Kopierte Passwörter löschen nach</translation>
     </message>
     <message>
         <location line="+10" />
@@ -5677,7 +5677,7 @@
         <location line="+15" />
         <location line="+6" />
         <source>Let other devices connect to this computer</source>
-        <translation>Lassen Sie andere Geräte eine Verbindung zu diesem Computer herstellen</translation>
+        <translation>Andere Geräte dürfen sich mit diesem Computer verbinden</translation>
     </message>
     <message>
         <location line="+17" />
@@ -5728,12 +5728,12 @@
     <message>
         <location line="+48" />
         <source>Shortcut</source>
-        <translation>Tastenkombination</translation>
+        <translation>Tastenkürzel</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Open Tessera from anywhere with this shortcut</source>
-        <translation>Öffnet Tessera von überall mit dieser Tastenkombination</translation>
+        <translation>Öffnet Tessera von überall mit diesem Tastenkürzel</translation>
     </message>
     <message>
         <location line="+199" />
@@ -6722,7 +6722,7 @@
     <message>
         <location line="+1" />
         <source>Open Tessera</source>
-        <translation>In Tessera öffnen</translation>
+        <translation>Tessera öffnen</translation>
     </message>
     <message>
         <location line="+2" />
@@ -7597,7 +7597,7 @@
     <message>
         <location line="+19" />
         <source>This computer has no vault yet</source>
-        <translation>Dieser Computer verfügt noch über keinen Tresor</translation>
+        <translation>Dieser Computer hat noch keinen Tresor</translation>
     </message>
     <message>
         <location line="-54" />

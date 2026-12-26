@@ -125,7 +125,7 @@
     <message>
         <location line="+40" />
         <source>Imports, exports and saves made while locked appear here.</source>
-        <translation>Las importaciones, exportaciones y guardados hechos con el almacén bloqueado aparecen aquí.</translation>
+        <translation>Las importaciones, exportaciones y guardados hechos con la bóveda bloqueada aparecen aquí.</translation>
     </message>
     <message>
         <location line="-171" />
@@ -868,7 +868,7 @@
     <message>
         <location line="-42" />
         <source>This computer</source>
-        <translation>esta computadora</translation>
+        <translation>este ordenador</translation>
     </message>
     <message>
         <location line="+148" />
@@ -1081,7 +1081,7 @@
     <message>
         <location line="-287" />
         <source>Less</source>
-        <translation>menos</translation>
+        <translation>Menos</translation>
     </message>
     <message>
         <location line="+0" />
@@ -1385,7 +1385,7 @@
     <message>
         <location line="-1" />
         <source>name or email</source>
-        <translation>Correo o usuario</translation>
+        <translation>Usuario o correo</translation>
     </message>
     <message>
         <location line="+5" />
@@ -1397,7 +1397,7 @@
         <location line="+2" />
         <location line="+222" />
         <source>optional</source>
-        <translation>Opcionales</translation>
+        <translation>Opcional</translation>
     </message>
     <message>
         <location line="-201" />
@@ -1413,7 +1413,7 @@
     <message>
         <location line="+0" />
         <source>as printed on the card</source>
-        <translation>como está impreso en la tarjeta</translation>
+        <translation>Como en la tarjeta</translation>
     </message>
     <message>
         <location line="+4" />
@@ -1498,7 +1498,7 @@
     <message>
         <location line="+0" />
         <source>ssh-ed25519 AAAA…</source>
-        <translation>ssh-ed25519 AAAAA...</translation>
+        <translation>ssh-ed25519 AAAA…</translation>
     </message>
     <message>
         <location line="+3" />
@@ -1509,7 +1509,7 @@
     <message>
         <location line="+2" />
         <source>-----BEGIN OPENSSH PRIVATE KEY-----</source>
-        <translation>-----COMENZAR ABRIR LA CLAVE PRIVADA-----</translation>
+        <translation>-----BEGIN OPENSSH PRIVATE KEY-----</translation>
     </message>
     <message>
         <location line="+523" />
@@ -1541,7 +1541,7 @@
     <message>
         <location line="+0" />
         <source>Write anything</source>
-        <translation>escribe cualquier cosa</translation>
+        <translation>Escribe lo que quieras</translation>
     </message>
     <message>
         <location line="+102" />
@@ -1766,7 +1766,7 @@
     <message>
         <location line="+10" />
         <source>leave empty for an open network</source>
-        <translation>Déjala vacía si la red es abierta</translation>
+        <translation>Vacía: red abierta</translation>
     </message>
     <message>
         <location line="-1367" />
@@ -1821,7 +1821,7 @@
     <message>
         <location line="-1432" />
         <source>if not the card holder</source>
-        <translation>si no es el titular</translation>
+        <translation>Si no es el titular</translation>
     </message>
     <message>
         <location line="+0" />
@@ -1976,7 +1976,7 @@
     <message>
         <location line="+3" />
         <source>%1 min ago</source>
-        <translation>%1 hace minutos</translation>
+        <translation>hace %1 min</translation>
     </message>
     <message>
         <location line="+4" />
@@ -1991,7 +1991,7 @@
     <message>
         <location line="+0" />
         <source>%1 days ago</source>
-        <translation>%1 hace días</translation>
+        <translation>hace %1 días</translation>
     </message>
     <message>
         <location line="+18" />
@@ -2012,12 +2012,12 @@
     <message>
         <location line="+127" />
         <source>Kept for %1 once you use it</source>
-        <translation>Guardado para %1 una vez que lo uses</translation>
+        <translation>Se conserva para %1 cuando la usas</translation>
     </message>
     <message>
         <location line="+0" />
         <source>Kept here once you use it</source>
-        <translation>Guardado aquí una vez que lo uses.</translation>
+        <translation>Se conserva aquí cuando la usas</translation>
     </message>
     <message>
         <location line="+13" />
@@ -2032,27 +2032,27 @@
     <message>
         <location line="+10" />
         <source>Type</source>
-        <translation>Tipo</translation>
+        <translation>Teclear</translation>
     </message>
     <message>
         <location line="+19" />
         <source>Kept, not saved yet</source>
-        <translation>Mantenido, aún no guardado</translation>
+        <translation>Conservadas, aún sin guardar</translation>
     </message>
     <message>
         <location line="+67" />
         <source>Generated</source>
-        <translation>generado</translation>
+        <translation>Generada</translation>
     </message>
     <message>
         <location line="+9" />
         <source>Enter or Delete forgets it, Esc keeps it</source>
-        <translation>Enter o Delete lo olvida, Esc lo mantiene</translation>
+        <translation>¿Olvidar? Intro: sí, Esc: no</translation>
     </message>
     <message>
         <location line="+0" />
         <source>Unknown window</source>
-        <translation>ventana desconocida</translation>
+        <translation>Ventana desconocida</translation>
     </message>
     <message>
         <location line="+8" />
@@ -2062,7 +2062,7 @@
     <message>
         <location line="+0" />
         <source>   Ctrl+H shows it</source>
-        <translation>   Ctrl+H lo muestra</translation>
+        <translation>   Ctrl+H la muestra</translation>
     </message>
     <message>
         <location line="+10" />
@@ -2072,7 +2072,7 @@
     <message>
         <location line="+11" />
         <source>Forget</source>
-        <translation>olvidar</translation>
+        <translation>Olvidar</translation>
     </message>
     <message>
         <location line="+0" />
@@ -2265,7 +2265,7 @@
     <message>
         <location line="+3" />
         <source>%1 min ago</source>
-        <translation>%1 hace minutos</translation>
+        <translation>hace %1 min</translation>
     </message>
     <message>
         <location line="+3" />
@@ -2275,7 +2275,7 @@
     <message>
         <location line="+2" />
         <source>%1 d ago</source>
-        <translation>%1 hace d</translation>
+        <translation>hace %1 d</translation>
     </message>
 </context>
 <context>
@@ -2445,7 +2445,7 @@
     <message>
         <location line="+1" />
         <source>This deletes the hidden space and its entries on this computer. Other devices delete it when they next sync. Copies made earlier, such as backups or devices that have not synced yet, can still open it with its password.</source>
-        <translation>Esto elimina el espacio oculto y sus entradas en esta computadora. Otros dispositivos lo eliminarán la próxima vez que se sincronicen. Las copias anteriores, como las copias de seguridad o los dispositivos que aún no se han sincronizado, todavía pueden abrirlo con su contraseña.</translation>
+        <translation>Esto elimina el espacio oculto y sus entradas en este ordenador. Otros dispositivos lo eliminarán la próxima vez que se sincronicen. Las copias anteriores, como las copias de seguridad o los dispositivos que aún no se han sincronizado, todavía pueden abrirlo con su contraseña.</translation>
     </message>
     <message>
         <location line="+4" />
@@ -2533,7 +2533,7 @@
         <location line="+87" />
         <location line="+75" />
         <source>%1 copied for 15 seconds.</source>
-        <translation>%1 copió durante 15 segundos.</translation>
+        <translation>%1: copiado durante 15 segundos.</translation>
     </message>
     <message>
         <location line="-72" />
@@ -2908,12 +2908,12 @@
     <message>
         <location line="+1" />
         <source>1 passkey</source>
-        <translation>1 clave de acceso</translation>
+        <translation>1 llave de acceso</translation>
     </message>
     <message>
         <location line="+0" />
         <source>%1 passkeys</source>
-        <translation>%1 claves de acceso</translation>
+        <translation>%1 llaves de acceso</translation>
     </message>
     <message>
         <location line="+281" />
@@ -3050,7 +3050,7 @@
     <message>
         <location line="+0" />
         <source>the passkey key could not be converted</source>
-        <translation>no se pudo convertir la clave de passkey</translation>
+        <translation>no se pudo convertir la llave de acceso</translation>
     </message>
     <message>
         <location line="+4" />
@@ -3075,7 +3075,7 @@
     <message>
         <location line="+0" />
         <source>The icon is not imported</source>
-        <translation>El icono no se importa.</translation>
+        <translation>El icono no se importa</translation>
     </message>
     <message>
         <location line="+0" />
@@ -3085,7 +3085,7 @@
     <message>
         <location line="+0" />
         <source>Only one passkey of this entry is imported</source>
-        <translation>Solo se importa una passkey de esta entrada</translation>
+        <translation>Solo se importa una llave de acceso de esta entrada</translation>
     </message>
     <message>
         <location line="+375" />
@@ -3203,7 +3203,7 @@
         <location line="-1184" />
         <location line="+1202" />
         <source>Key file</source>
-        <translation>archivo clave</translation>
+        <translation>Archivo de clave</translation>
     </message>
     <message>
         <location line="+9" />
@@ -3578,7 +3578,7 @@
     <message>
         <location line="+128" />
         <source>Undoing the import…</source>
-        <translation>Deshacer la importación…</translation>
+        <translation>Deshaciendo la importación…</translation>
     </message>
     <message>
         <location line="+0" />
@@ -3873,7 +3873,7 @@
     <message>
         <location line="+2" />
         <source>Unlocked</source>
-        <translation>desbloqueado</translation>
+        <translation>Desbloqueado</translation>
     </message>
     <message>
         <location line="+1" />
@@ -3923,7 +3923,7 @@
     <message>
         <location line="+1" />
         <source>Open Tessera</source>
-        <translation>Abrir en Tessera</translation>
+        <translation>Abrir Tessera</translation>
     </message>
     <message>
         <location line="+1" />
@@ -3968,7 +3968,7 @@
     <message>
         <location line="+1" />
         <source>{n} min ago</source>
-        <translation>{n} hace minutos</translation>
+        <translation>hace {n} min</translation>
     </message>
     <message>
         <location line="+1" />
@@ -3978,12 +3978,12 @@
     <message>
         <location line="+1" />
         <source>{n} d ago</source>
-        <translation>{n} hace d</translation>
+        <translation>hace {n} d</translation>
     </message>
     <message>
         <location line="-28" />
         <source>This computer has no vault yet</source>
-        <translation>Esta computadora aún no tiene bóveda</translation>
+        <translation>Este ordenador aún no tiene una bóveda</translation>
     </message>
     <message>
         <location line="+9" />
@@ -4052,7 +4052,7 @@
     <message>
         <location line="+0" />
         <source>Never</source>
-        <translation>nunca</translation>
+        <translation>Nunca</translation>
     </message>
     <message>
         <location line="+1" />
@@ -4188,7 +4188,7 @@
     <message>
         <location line="+3" />
         <source>Locked</source>
-        <translation>bloqueado</translation>
+        <translation>Bloqueado</translation>
     </message>
     <message>
         <location line="+3" />
@@ -4219,7 +4219,7 @@
     <message>
         <location line="+14" />
         <source>In this group</source>
-        <translation>en este grupo</translation>
+        <translation>En este grupo</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4453,7 +4453,7 @@
         <location line="+173" />
         <location line="+36" />
         <source>Hotkeys</source>
-        <translation>Teclas de acceso rápido</translation>
+        <translation>Atajos</translation>
     </message>
     <message>
         <location line="-35" />
@@ -4476,7 +4476,7 @@
     <message>
         <location line="-83" />
         <source>Type password</source>
-        <translation>Escriba la contraseña</translation>
+        <translation>Teclear la contraseña</translation>
     </message>
     <message>
         <location line="+0" />
@@ -4491,22 +4491,22 @@
     <message>
         <location line="+3" />
         <source>Type number, expiry, CVV, holder, PIN</source>
-        <translation>Número de tipo, caducidad, CVV, titular, PIN</translation>
+        <translation>Número, fecha, CVV, titular, PIN</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Copy them instead</source>
-        <translation>Cópialos en su lugar</translation>
+        <translation>Copiarlos</translation>
     </message>
     <message>
         <location line="+2" />
         <source>Type username</source>
-        <translation>Escriba nombre de usuario</translation>
+        <translation>Teclear el usuario</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Type TOTP</source>
-        <translation>Tipo TOTP</translation>
+        <translation>Teclear el código</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4516,7 +4516,7 @@
     <message>
         <location line="+1" />
         <source>Copy TOTP</source>
-        <translation>Copiar TOTP</translation>
+        <translation>Copiar el código</translation>
     </message>
     <message>
         <location line="+1" />
@@ -4579,7 +4579,7 @@
         <location line="+7" />
         <location line="+1854" />
         <source>Type</source>
-        <translation>Tipo</translation>
+        <translation>Teclear</translation>
     </message>
     <message>
         <location line="-1853" />
@@ -4602,7 +4602,7 @@
     <message>
         <location line="+1" />
         <source>Forget</source>
-        <translation>olvidar</translation>
+        <translation>Olvidar</translation>
     </message>
     <message>
         <location line="+16" />
@@ -4747,23 +4747,23 @@
     <message>
         <location line="+142" />
         <source>%1 match in All groups</source>
-        <translation>Partido %1 en Todos los grupos</translation>
+        <translation>%1 resultado en todos los grupos</translation>
     </message>
     <message>
         <location line="+0" />
         <source>%1 matches in All groups</source>
-        <translation>Partidos %1 en Todos los grupos</translation>
+        <translation>%1 resultados en todos los grupos</translation>
     </message>
     <message>
         <location line="+0" />
         <source>Nothing in the other groups either</source>
-        <translation>Nada en los otros grupos tampoco.</translation>
+        <translation>Tampoco hay nada en los otros grupos</translation>
     </message>
     <message>
         <location line="+158" />
         <location line="+99" />
         <source>QR scanned. Select an entry and press Enter to add or replace its TOTP.</source>
-        <translation>QR escaneado. Seleccione una entrada y presione Entrar para agregar o reemplazar su TOTP.</translation>
+        <translation>Código QR escaneado. Selecciona un elemento y pulsa Intro para añadir o reemplazar su código de un solo uso.</translation>
     </message>
     <message>
         <location line="+33" />
@@ -4773,17 +4773,17 @@
     <message>
         <location line="+202" />
         <source>This entry has no TOTP</source>
-        <translation>Esta entrada no tiene TOTP</translation>
+        <translation>Este elemento no tiene código de un solo uso</translation>
     </message>
     <message>
         <location line="+0" />
         <source>This entry has no %1</source>
-        <translation>Esta entrada no tiene %1</translation>
+        <translation>Este elemento no tiene %1</translation>
     </message>
     <message>
         <location line="+18" />
         <source>This entry has no URL</source>
-        <translation>Esta entrada no tiene URL</translation>
+        <translation>Este elemento no tiene sitio web</translation>
     </message>
     <message>
         <location line="+318" />
@@ -4803,7 +4803,7 @@
     <message>
         <location line="+69" />
         <source>Press Ctrl+W again to throw this draft away</source>
-        <translation>Presione Ctrl+W nuevamente para descartar este borrador.</translation>
+        <translation>Pulsa Ctrl+W otra vez para descartar este borrador</translation>
     </message>
     <message>
         <location line="+5" />
@@ -4813,7 +4813,7 @@
     <message>
         <location line="+154" />
         <source>Entry saved</source>
-        <translation>Entrada guardada</translation>
+        <translation>Elemento guardado</translation>
     </message>
     <message>
         <location line="+399" />
@@ -4843,7 +4843,7 @@
     <message>
         <location line="+38" />
         <source>This computer has no vault yet</source>
-        <translation>Esta computadora aún no tiene bóveda</translation>
+        <translation>Este ordenador aún no tiene una bóveda</translation>
     </message>
     <message>
         <location line="+15" />
@@ -4878,7 +4878,7 @@
     <message>
         <location line="+0" />
         <source>%1 min ago</source>
-        <translation>%1 hace minutos</translation>
+        <translation>hace %1 min</translation>
     </message>
     <message>
         <location line="+118" />
@@ -4903,7 +4903,7 @@
     <message>
         <location line="+6" />
         <source>Ctrl+N adds the first one</source>
-        <translation>Ctrl+N agrega el primero</translation>
+        <translation>Ctrl+N añade el primer elemento</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4913,7 +4913,7 @@
     <message>
         <location line="+1" />
         <source>Ctrl+N adds one here</source>
-        <translation>Ctrl+N agrega uno aquí</translation>
+        <translation>Ctrl+N añade un elemento aquí</translation>
     </message>
     <message>
         <location line="+23" />
@@ -5004,12 +5004,12 @@
     <message>
         <location line="+188" />
         <source>Type the code</source>
-        <translation>Escribe el código</translation>
+        <translation>Teclear el código</translation>
     </message>
     <message>
         <location line="+9" />
         <source>Copy the code</source>
-        <translation>Copia el código</translation>
+        <translation>Copiar el código</translation>
     </message>
     <message>
         <location line="-1910" />
@@ -5111,7 +5111,7 @@
     <message>
         <location line="+4" />
         <source>The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password.</source>
-        <translation>La contraseña maestra se cambió en dos dispositivos al mismo tiempo. Algunos cambios en esta computadora se guardaron con la otra contraseña.</translation>
+        <translation>La contraseña maestra se cambió en dos dispositivos al mismo tiempo. Algunos cambios en este ordenador se guardaron con la otra contraseña.</translation>
     </message>
     <message>
         <location line="+4" />
@@ -5373,7 +5373,7 @@
     <message>
         <location filename="../qml/PurgeDialog.qml" line="+7" />
         <source>Delete forever?</source>
-        <translation>Eliminar para siempre?</translation>
+        <translation>¿Eliminar para siempre?</translation>
     </message>
     <message>
         <location line="+1" />
@@ -5401,7 +5401,7 @@
     <message>
         <location line="+1" />
         <source>The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password. Enter it once to bring them back.</source>
-        <translation>La contraseña maestra se cambió en dos dispositivos al mismo tiempo. Algunos cambios en esta computadora se guardaron con la otra contraseña. Introdúcelo una vez para traerlos de vuelta.</translation>
+        <translation>La contraseña maestra se cambió en dos dispositivos al mismo tiempo. Algunos cambios en este ordenador se guardaron con la otra contraseña. Introdúcelo una vez para traerlos de vuelta.</translation>
     </message>
     <message>
         <location line="+4" />
@@ -5557,7 +5557,7 @@
     <name>SettingsPage</name>
     <message>
         <source>Imports, exports and saves made while locked</source>
-        <translation>Importaciones, exportaciones y guardados con el almacén bloqueado</translation>
+        <translation>Importaciones, exportaciones y guardados con la bóveda bloqueada</translation>
     </message>
     <message>
         <source>Finds weak passwords and those used more than once</source>
@@ -5656,7 +5656,7 @@
         <location line="+9" />
         <location line="+4" />
         <source>Lock when the screen locks or the computer sleeps</source>
-        <translation>Bloquear cuando la pantalla se bloquea o la computadora duerme</translation>
+        <translation>Bloquear cuando la pantalla se bloquea o el ordenador entra en reposo</translation>
     </message>
     <message>
         <location line="+9" />
@@ -5677,7 +5677,7 @@
         <location line="+15" />
         <location line="+6" />
         <source>Let other devices connect to this computer</source>
-        <translation>Permitir que otros dispositivos se conecten a esta computadora</translation>
+        <translation>Permitir que otros dispositivos se conecten a este ordenador</translation>
     </message>
     <message>
         <location line="+17" />
@@ -6722,7 +6722,7 @@
     <message>
         <location line="+1" />
         <source>Open Tessera</source>
-        <translation>Abrir en Tessera</translation>
+        <translation>Abrir Tessera</translation>
     </message>
     <message>
         <location line="+2" />
@@ -7092,7 +7092,7 @@
     <message>
         <location line="+1" />
         <source>Unlocked</source>
-        <translation>desbloqueado</translation>
+        <translation>Desbloqueado</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7597,7 +7597,7 @@
     <message>
         <location line="+19" />
         <source>This computer has no vault yet</source>
-        <translation>Esta computadora aún no tiene bóveda</translation>
+        <translation>Este ordenador aún no tiene una bóveda</translation>
     </message>
     <message>
         <location line="-54" />

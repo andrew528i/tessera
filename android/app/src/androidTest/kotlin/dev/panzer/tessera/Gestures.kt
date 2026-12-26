@@ -1,10 +1,14 @@
 package dev.panzer.tessera
 
 import android.graphics.Point
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 
 private const val STEPS = 12
 
@@ -43,4 +47,17 @@ fun holdAndTouchElsewhere(from: Point, elsewhere: Point, whileHeld: () -> Unit, 
     afterTouch()
     touch(MotionEvent.ACTION_POINTER_UP or second, listOf(from, elsewhere))
     touch(MotionEvent.ACTION_UP, listOf(from))
+}
+
+fun settled(device: UiDevice, selector: BySelector, millis: Long = 15_000): UiObject2? {
+    val deadline = SystemClock.uptimeMillis() + millis
+    var last: Rect? = null
+    while (SystemClock.uptimeMillis() < deadline) {
+        val node = device.findObject(selector)
+        val bounds = runCatching { node?.visibleBounds }.getOrNull()?.takeIf { it.width() > 0 && it.height() > 0 }
+        if (node != null && bounds != null && bounds == last) return node
+        last = bounds
+        Thread.sleep(100)
+    }
+    return null
 }

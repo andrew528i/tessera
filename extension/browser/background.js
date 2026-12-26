@@ -107,7 +107,7 @@ async function inline({ form, opened, signature }, sender) {
   }
   const roles = judged.ok.roles;
   if (roles.includes("username") || judged.ok.sign_ups.length) {
-    await forgetName(tabId, opened);
+    inTurn(tabId, () => forgetName(tabId, opened));
   }
   const wantsLogin = roles.some((role) => LOGIN_ROLES.has(role));
   const wantsCard = secureOrigin(origin) && roles.some(cardRole);

@@ -288,6 +288,29 @@ def main():
             b().press_notice(english("updatePassword"))
             walk.check("Update stores the new password", walk.asked(english("updatedTitle")) and walk.stored(other[0]) == "saves-Mine-2", walk.entries(FRESH))
 
+    def conflict_without_end():
+        walk.clear(FRESH)
+        seen = []
+        answers = {
+            "page-save-check": {"ok": {"entry": None, "title": None, "username": None, "same": False, "choice": False}},
+            "page-save": {"error": {"code": "conflict", "message": "always"}},
+        }
+
+        def meddle(op, when):
+            if when == "asked" and op in answers:
+                seen.append(op)
+                return answers[op]
+        sign_in("button=submit", "saves-Round-1")
+        walk.asked(english("saveAsk"))
+        with walk.between(meddle):
+            b().press_notice(english("saveLogin"))
+            shown = walk.asked(english("editFailed"))
+            time.sleep(4)
+            walk.check("a conflict without end is tried twice, not for ever", seen.count("page-save") == 2, len(seen))
+            walk.check("then the question is back and says that nothing was saved", shown, b().notice())
+        b().press_notice(english("saveLogin"))
+        walk.check("and Save works once the conflict is over", walk.asked(english("savedTitle")) and len(walk.entries(FRESH)) == 1, b().notice())
+
     def dying():
         walk.clear(FRESH)
         fresh("app.html?button=submit")
@@ -306,7 +329,7 @@ def main():
         walk.check("and asked about once it is unlocked", walk.asked(english("saveAsk"), 12), b().notice())
 
     made = [("generated older", generated_older)] if walk.arguments.older else [("generated over existing", generated_over_existing), ("generated ignored", generated_ignored)]
-    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed), ("pieces", pieces), ("boxed", boxed), ("emptied", emptied), ("at once", at_once), ("answer lost", answer_lost), ("overtaken", overtaken), ("dying", dying)])
+    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed), ("pieces", pieces), ("boxed", boxed), ("emptied", emptied), ("at once", at_once), ("answer lost", answer_lost), ("overtaken", overtaken), ("conflict without end", conflict_without_end), ("dying", dying)])
 
 
 if __name__ == "__main__":

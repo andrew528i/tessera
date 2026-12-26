@@ -170,7 +170,10 @@ class Walk:
             with browser, daemon, browser.makefile("rb") as asked, daemon.makefile("rb") as answers:
                 for line in asked:
                     op = json.loads(line)["op"]
-                    meddle(op, "asked")
+                    own = meddle(op, "asked")
+                    if own:
+                        browser.sendall(json.dumps(own).encode() + b"\n")
+                        continue
                     daemon.sendall(line)
                     answer = answers.readline()
                     if meddle(op, "answered") == "die":

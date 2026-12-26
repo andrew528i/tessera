@@ -394,7 +394,7 @@ async function put(request) {
   return guarded && OLDER.has(reply.error) ? ask(plain) : reply;
 }
 
-async function store(tabId, origin, question, update) {
+async function store(tabId, origin, question, update, again = false) {
   const { save, username } = question;
   const checked = update || question.asNew ? {} : await ask({ op: "save_check", origin, save });
   const found = checked.ok;
@@ -408,8 +408,8 @@ async function store(tabId, origin, question, update) {
   }
   const how = update ? { update } : question.asNew ? { as_new: true } : found?.entry ? {} : { as_new: true, unless_known: true };
   const reply = checked.error ? checked : await put({ op: "save", origin, save, ...how });
-  if (reply.error === "changed_meanwhile" && how.unless_known) {
-    await store(tabId, origin, question, update);
+  if (reply.error === "changed_meanwhile" && how.unless_known && !again) {
+    await store(tabId, origin, question, update, true);
     return;
   }
   const say = (value) => announce(tabId, origin, value, question.id ?? null);

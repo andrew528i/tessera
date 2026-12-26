@@ -291,7 +291,7 @@ class AutofillSaveTest {
     private fun waitFor(what: String, check: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 15_000
         while (!check()) {
-            assertTrue(what, System.currentTimeMillis() < deadline)
+            assertTrue(what + ", visible: " + visibleTexts(), System.currentTimeMillis() < deadline)
             Thread.sleep(200)
         }
     }
@@ -307,8 +307,13 @@ class AutofillSaveTest {
         var typed = 0L
         waitFor("the \"$hint\" field holds \"$text\"") {
             val shown = runCatching { device.findObject(By.hint(hint))?.text }.getOrNull()
-            if (System.currentTimeMillis() - typed > 5_000 && (typed == 0L || shown.isNullOrEmpty() || shown == hint)) {
-                shell("input text $text")
+            val held = when {
+                shown == null || shown == hint -> ""
+                shown.all { it == '•' } -> text.take(shown.length)
+                else -> shown
+            }
+            if (System.currentTimeMillis() - typed > 3_000 && held != text && text.startsWith(held)) {
+                shell("input text ${text.removePrefix(held)}")
                 typed = System.currentTimeMillis()
             }
             shown == text || runCatching { device.findObject(By.textStartsWith("filled:"))?.text }.getOrNull()?.contains(text) == true

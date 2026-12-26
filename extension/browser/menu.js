@@ -12,11 +12,17 @@ const node = (id) => document.getElementById(id);
 const pictures = new Map();
 const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, enter: false, busy: false, timer: 0, unanswered: 0, checked: 0, kind: null, last: "", seen: !("isVisible" in IntersectionObserverEntry.prototype) };
 
+function stateHeight() {
+  const shown = [...node("state").children].filter((child) => !child.hidden);
+  const { paddingTop, paddingBottom } = getComputedStyle(node("state"));
+  return shown.length ? shown.at(-1).getBoundingClientRect().bottom - shown[0].getBoundingClientRect().top + parseFloat(paddingTop) + parseFloat(paddingBottom) : 0;
+}
+
 function report() {
   const list = node("list");
   const last = list.lastElementChild;
   const rows = last ? last.getBoundingClientRect().bottom + list.scrollTop + parseFloat(getComputedStyle(list).paddingBottom) + 1 : 0;
-  const height = Math.ceil(list.hidden || !last ? document.querySelector(".bar").offsetHeight + node("frame").offsetHeight + node("state").scrollHeight + 10 : rows);
+  const height = Math.ceil(list.hidden || !last ? document.querySelector(".bar").offsetHeight + node("frame").offsetHeight + stateHeight() + 10 : rows);
   extension.runtime.sendMessage({ op: "menu-size", token, height, telling: !node("state").hidden && node("state").dataset.state !== "loading" }).catch(() => {});
 }
 

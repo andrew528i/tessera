@@ -95,6 +95,30 @@ def main():
         view = walk.seen(lambda view: view["rows"])
         walk.check("and lists the logins after unlocking", view and view["rows"] == ["Main login"], view)
 
+    def shrinking():
+        prepare()
+        for number in range(6):
+            walk.login(f"Row {number}", f"row{number}@example.com", "states-Row-1", SITE)
+        b().open(LOGIN)
+        walk.click("username")
+        walk.seen(lambda view: len(view["rows"]) == 7)
+        time.sleep(0.5)
+        tall = b().menu()["height"]
+        walk.stop_daemon()
+        walk.seen(lambda view: view["state"] == "not_running")
+        time.sleep(0.5)
+        after = b().menu()["height"]
+        b().key("Escape")
+        b().open(LOGIN)
+        walk.click("username")
+        walk.seen(lambda view: view["state"] == "not_running")
+        time.sleep(0.5)
+        fresh = b().menu()["height"]
+        walk.shot("shrunk")
+        walk.check("a message after a long list is as high as the same message alone", abs(after - fresh) < 2 and fresh < tall, (tall, after, fresh))
+        walk.start_daemon()
+        walk.unlock()
+
     def helper_missing():
         prepare()
         kept = [(path, path.read_text()) for path in walk.written]
@@ -169,7 +193,7 @@ def main():
         time.sleep(2)
         walk.check("removing Tessera gives Firefox its setting back", inside(setting) is True)
 
-    walk.run([("unlocked later", unlocked_later), ("locked other fields", locked_other_fields), ("nothing saved", nothing_saved), ("stopped", stopped), ("helper missing", helper_missing), ("asleep", asleep), ("unpaired", unpaired), ("alone", alone)])
+    walk.run([("unlocked later", unlocked_later), ("locked other fields", locked_other_fields), ("nothing saved", nothing_saved), ("stopped", stopped), ("shrinking", shrinking), ("helper missing", helper_missing), ("asleep", asleep), ("unpaired", unpaired), ("alone", alone)])
 
 
 if __name__ == "__main__":

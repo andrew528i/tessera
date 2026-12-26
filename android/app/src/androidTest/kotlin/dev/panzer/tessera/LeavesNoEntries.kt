@@ -12,9 +12,11 @@ class LeavesNoEntries : ExternalResource() {
     private val link = InstrumentationRegistry.getArguments().getString("link")
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private var kept: Set<String>? = null
+    private var groups = emptySet<String>()
 
     override fun before() {
         kept = runBlocking { if (unlock()) ids() else null }
+        groups = app.vault.groups.value.map { it.id }.toSet()
     }
 
     override fun after() {
@@ -27,6 +29,7 @@ class LeavesNoEntries : ExternalResource() {
             if (!unlocked) return@runBlocking
             app.vault.reload()
             ids().filter { it !in kept }.forEach { id -> runCatching { app.vault.purge(id) } }
+            app.vault.groups.value.filter { it.id !in groups }.forEach { group -> runCatching { app.vault.deleteGroup(group.id) } }
         }
     }
 

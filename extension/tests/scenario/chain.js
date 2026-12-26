@@ -8,6 +8,7 @@ const PATIENCE = 20000;
 const HANGING = 30000;
 const ASKING = 12000;
 const HURRY = 100;
+const SHOWN = 1000;
 const VEIL = "veil";
 const TOTP = "otpauth://totp/Example:anna?secret=JBSWY3DPEHPK3PXP&issuer=Example";
 const CARD = { number: "4111111111111111", expiry: "08/31", cvc: "737", holder: "Anna Petrosyan" };
@@ -752,7 +753,7 @@ class Chain {
   checkMenu() {
     const { world } = this;
     const menu = this.tab.menu;
-    if (!menu || !this.able || world.now - this.away < SETTLED) {
+    if (!menu || !this.able || world.now - this.away < SETTLED || world.now - this.tab.turnedAt < SHOWN) {
       return;
     }
     const view = menu.view();

@@ -9,6 +9,8 @@ const { dice } = require("./dice.js");
 
 const BROWSER = process.env.EXTENSION_DIR ?? path.join(__dirname, "../../browser");
 const EPOCH = 1_800_000_000_000;
+const HIDDEN_MILLIS = 2000;
+const MOST_UNSEEN = 2;
 const EXTENSION = "fmjicmdijbdlkanalofapibkigndflbh";
 const ROOT = `chrome-extension://${EXTENSION}/`;
 const FRAME_MILLIS = 100;
@@ -55,7 +57,7 @@ class World {
     this.events = [];
     this.dice = dice(seed);
     this.tabs = [];
-    this.active = null;
+    this.front = null;
     this.popup = null;
     this.local = new Map([["key", KEY]]);
     this.session = new Map();
@@ -72,6 +74,19 @@ class World {
     this.unlocks = 0;
     this.slows = true;
     this.locks = lockManager();
+  }
+
+  get active() {
+    return this.front;
+  }
+
+  set active(tab) {
+    const before = this.front;
+    this.front = tab;
+    if (before !== tab) {
+      before?.turned();
+      tab.turned();
+    }
   }
 
   at(delay, run, owner = null) {
@@ -262,6 +277,12 @@ class World {
             return Promise.resolve();
           }
           const from = sender();
+          if (owner.kind === "menu" && ["menu-items", "menu-state"].includes(message.op) && this.active !== owner.tab && this.now - owner.tab.turnedAt > HIDDEN_MILLIS) {
+            owner.tab.unseen += 1;
+            if (owner.tab.unseen > MOST_UNSEEN) {
+              this.faults.push(`the menu of a hidden tab keeps asking "${message.op}"`);
+            }
+          }
           this.sent.push({ from: owner.kind, message: sent });
           this.trace(owner.name, sent);
           return send(`${owner.name} asked "${message.op}"`, (resolve, reject) => {
@@ -449,6 +470,9 @@ class World {
     this.basics(window, owner);
     Object.defineProperty(window, "performance", { value: { now: () => this.now, timeOrigin: EPOCH + this.now + this.order / 1000 }, configurable: true });
     layout(window);
+    const shown = () => !owner.tab || this.active === owner.tab;
+    Object.defineProperty(window.document, "hidden", { get: () => !shown() });
+    Object.defineProperty(window.document, "visibilityState", { get: () => (shown() ? "visible" : "hidden") });
     prepare?.(window);
     return dom;
   }
@@ -597,7 +621,6 @@ function layout(window) {
   Document.prototype.elementFromPoint = function () {
     return this.querySelector("tessera-inline") ?? this.body;
   };
-  Object.defineProperty(Document.prototype, "visibilityState", { configurable: true, value: "visible" });
   window.IntersectionObserverEntry = class {
     get isVisible() {
       return true;
@@ -631,6 +654,16 @@ class Tab {
     this.loading = false;
     this.closed = false;
     this.acted = -Infinity;
+    this.turnedAt = -Infinity;
+    this.unseen = 0;
+  }
+
+  turned() {
+    this.turnedAt = this.world.now;
+    this.unseen = 0;
+    for (const window of [this.window, this.menu?.window]) {
+      window?.document.dispatchEvent(new window.Event("visibilitychange"));
+    }
   }
 
   unload() {
@@ -650,7 +683,7 @@ class Tab {
     this.url = page.url;
     this.roots = [];
     this.loading = true;
-    const content = { name: "the page script", kind: "content", listeners: [], answering: new Set(), dead: false };
+    const content = { name: "the page script", kind: "content", listeners: [], answering: new Set(), dead: false, tab: this };
     this.content = content;
     const dom = world.dom(page.html, page.url, content);
     const window = dom.window;
@@ -686,7 +719,7 @@ class Tab {
   }
 
   inject(files) {
-    const content = { name: "the page script", kind: "content", listeners: [], answering: new Set(), dead: false };
+    const content = { name: "the page script", kind: "content", listeners: [], answering: new Set(), dead: false, tab: this };
     this.menu?.close();
     this.world.retire(this.content);
     this.content = content;
@@ -797,7 +830,7 @@ class Menu {
     this.frame = frame;
     this.focused = false;
     this.born = tab.world.now;
-    this.owner = { name: "the menu", kind: "menu", listeners: [], dead: false };
+    this.owner = { name: "the menu", kind: "menu", listeners: [], dead: false, tab };
     tab.menu?.close();
     tab.menu = this;
     const world = tab.world;

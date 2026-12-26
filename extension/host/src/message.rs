@@ -52,7 +52,7 @@ pub enum Command {
     Cards { token: Secret },
     Used { token: Secret, id: Id },
     SaveCheck { token: Secret, origin: String, save: PageSaveInput },
-    Save { token: Secret, origin: String, save: PageSaveInput, update: Option<Id>, as_new: bool },
+    Save { token: Secret, origin: String, save: PageSaveInput, update: Option<Id>, as_new: bool, unless_known: bool },
     Unsave { token: Secret, id: Id },
     Editable { token: Secret, id: Id },
     Edit { token: Secret, id: Id, changes: Vec<PageFieldChange> },
@@ -107,7 +107,7 @@ enum Message {
     Cards { token: Secret },
     Used { token: Secret, id: Id },
     SaveCheck { token: Secret, origin: String, save: PageSaveInput },
-    Save { token: Secret, origin: String, save: PageSaveInput, #[serde(default)] update: Option<Id>, #[serde(default)] as_new: bool },
+    Save { token: Secret, origin: String, save: PageSaveInput, #[serde(default)] update: Option<Id>, #[serde(default)] as_new: bool, #[serde(default)] unless_known: bool },
     Unsave { token: Secret, id: Id },
     Editable { token: Secret, id: Id },
     Edit { token: Secret, id: Id, changes: Vec<PageFieldChange> },
@@ -294,8 +294,8 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
         Message::Cards { token } => Command::Cards { token: checked_token(token)? },
         Message::Used { token, id } => Command::Used { token: checked_token(token)?, id },
         Message::SaveCheck { token, origin, save } => Command::SaveCheck { token: checked_token(token)?, origin: checked_origin(origin)?, save: checked_save(save)? },
-        Message::Save { token, origin, save, update, as_new } => {
-            Command::Save { token: checked_token(token)?, origin: checked_origin(origin)?, save: checked_save(save)?, update, as_new }
+        Message::Save { token, origin, save, update, as_new, unless_known } => {
+            Command::Save { token: checked_token(token)?, origin: checked_origin(origin)?, save: checked_save(save)?, update, as_new, unless_known }
         }
         Message::Unsave { token, id } => Command::Unsave { token: checked_token(token)?, id },
         Message::Editable { token, id } => Command::Editable { token: checked_token(token)?, id },
@@ -579,7 +579,8 @@ mod tests {
         assert_eq!(command(&with_token(r#"{"op":"used","id":"github"}"#)).unwrap_err(), Refusal::Invalid, "only a real entry id is marked as used");
         let save = r#""save":{"username":"alex","password":"typed-Secret-1","signup":true}"#;
         assert!(matches!(command(&with_token(&format!(r#"{{"op":"save_check","origin":"https://github.com",{save}}}"#))), Ok(Command::SaveCheck { save, .. }) if save.signup));
-        assert!(matches!(command(&with_token(&format!(r#"{{"op":"save","origin":"https://github.com",{save},"update":"{}"}}"#, Id([7; 16])))), Ok(Command::Save { update: Some(_), as_new: false, .. })));
+        assert!(matches!(command(&with_token(&format!(r#"{{"op":"save","origin":"https://github.com",{save},"update":"{}"}}"#, Id([7; 16])))), Ok(Command::Save { update: Some(_), as_new: false, unless_known: false, .. })));
+        assert!(matches!(command(&with_token(&format!(r#"{{"op":"save","origin":"https://github.com",{save},"as_new":true,"unless_known":true}}"#))), Ok(Command::Save { update: None, as_new: true, unless_known: true, .. })));
         assert_eq!(command(&with_token(r#"{"op":"save","origin":"https://github.com","save":{"username":"alex","password":""}}"#)).unwrap_err(), Refusal::Invalid, "an empty password is never saved");
         assert_eq!(command(&with_token(&format!(r#"{{"op":"save","origin":"https://github.com","save":{{"password":"{}"}}}}"#, "x".repeat(MAX_SECRET + 1)))).unwrap_err(), Refusal::Invalid);
         assert_eq!(command(&with_token(&format!(r#"{{"op":"save","origin":"chrome://settings",{save}}}"#))).unwrap_err(), Refusal::Invalid, "only a web page is saved for");

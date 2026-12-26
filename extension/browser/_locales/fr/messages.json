@@ -194,10 +194,16 @@
     "message": "Ouvrez Tessera une fois sur cet ordinateur, puis revenez ici. Si rien ne change, le guide vous aidera."
   },
   "notRunningTitle": {
-    "message": "Le démon Tessera ne fonctionne pas"
+    "message": "Tessera n'est pas ouvert"
   },
-  "notRunningBody": {
-    "message": "Démarrez le démon Tessera sur cet ordinateur comme l'indique le guide, puis rouvrez cette fenêtre."
+  "notRunningBodyWindows": {
+    "message": "Ouvrez Tessera depuis le menu Démarrer, puis revenez ici."
+  },
+  "notRunningBodyMac": {
+    "message": "Ouvrez Tessera depuis le dossier Applications, puis revenez ici."
+  },
+  "notRunningBodyLinux": {
+    "message": "Ouvrez Tessera depuis le menu des programmes, puis revenez ici. Si rien ne change, redémarrez l'ordinateur."
   },
   "noVaultTitle": {
     "message": "Tessera n'est pas encore configuré"

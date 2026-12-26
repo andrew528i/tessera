@@ -194,10 +194,16 @@
     "message": "Apri Tessera una volta su questo computer, poi torna qui. Se non cambia nulla, la guida ti aiuta."
   },
   "notRunningTitle": {
-    "message": "Il demone Tessera non è in esecuzione"
+    "message": "Tessera non è aperto"
   },
-  "notRunningBody": {
-    "message": "Avvia il demone Tessera su questo computer come descritto nella guida, poi riapri questa finestra."
+  "notRunningBodyWindows": {
+    "message": "Apri Tessera dal menu Start, poi torna qui."
+  },
+  "notRunningBodyMac": {
+    "message": "Apri Tessera dalla cartella Applicazioni, poi torna qui."
+  },
+  "notRunningBodyLinux": {
+    "message": "Apri Tessera dal menu dei programmi, poi torna qui. Se non cambia nulla, riavvia il computer."
   },
   "noVaultTitle": {
     "message": "Tessera non è ancora configurato"

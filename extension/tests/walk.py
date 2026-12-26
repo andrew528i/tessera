@@ -1,9 +1,11 @@
+import contextlib
 import functools
 import http.server
 import json
 import os
 import pathlib
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -47,9 +49,21 @@ class Fox(Firefox):
         self.m.call("WebDriver:CloseWindow")
         self.m.call("WebDriver:SwitchToWindow", handle=here, focus=True)
 
+    def background(self, script):
+        self.m.context("chrome")
+        try:
+            return self.m.run(f"const {{ extension }} = WebExtensionPolicy.getByID('tessera@panzer.dev'); const page = [...extension.views].find((view) => view.viewType === 'background').xulBrowser.contentWindow; return Cu.evalInSandbox({json.dumps(script)}, new Cu.Sandbox(page, {{ sandboxPrototype: page, wantXrays: false }}));")
+        finally:
+            self.m.context("content")
+
     def reload_extension(self):
         self.m.context("chrome")
         self.m.run("const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs'); return AddonManager.getAddonByID('tessera@panzer.dev').then((addon) => addon.reload()).then(() => true);")
+        self.m.context("content")
+
+    def keep_awake(self):
+        self.m.context("chrome")
+        self.m.run("Services.prefs.setIntPref('extensions.background.idle.timeout', 3600000); return true;")
         self.m.context("content")
 
     def sleep_background(self):
@@ -102,6 +116,10 @@ class Brv(Brave):
         finally:
             inside.socket.sock.close()
 
+    def keep_awake(self):
+        targets = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json").read())
+        self.awake = WebSocket(next(target for target in targets if target["type"] == "service_worker" and CHROMIUM_ID in target["url"])["webSocketDebuggerUrl"])
+
     def reload_extension(self):
         self.background("setTimeout(() => chrome.runtime.reload(), 100), true")
 
@@ -146,6 +164,46 @@ class Walk:
     def pause_daemon(self, seconds):
         self.daemon.send_signal(signal.SIGSTOP)
         threading.Timer(seconds, lambda: self.daemon.send_signal(signal.SIGCONT)).start()
+
+    @contextlib.contextmanager
+    def between(self, meddle):
+        aside = self.socket + ".aside"
+        os.rename(self.socket, aside)
+        listener = socket.socket(socket.AF_UNIX)
+        listener.bind(self.socket)
+        listener.listen(16)
+
+        def serve(browser):
+            daemon = socket.socket(socket.AF_UNIX)
+            daemon.connect(aside)
+            with browser, daemon, browser.makefile("rb") as asked, daemon.makefile("rb") as answers:
+                for line in asked:
+                    op = json.loads(line)["op"]
+                    own = meddle(op, "asked")
+                    if own:
+                        browser.sendall(json.dumps(own).encode() + b"\n")
+                        continue
+                    daemon.sendall(line)
+                    answer = answers.readline()
+                    if meddle(op, "answered") == "die":
+                        return
+                    browser.sendall(answer)
+
+        def accept():
+            while True:
+                try:
+                    browser, _ = listener.accept()
+                except OSError:
+                    return
+                threading.Thread(target=serve, args=(browser,), daemon=True).start()
+        threading.Thread(target=accept, daemon=True).start()
+        try:
+            yield
+        finally:
+            listener.shutdown(socket.SHUT_RDWR)
+            listener.close()
+            os.unlink(self.socket)
+            os.rename(aside, self.socket)
 
     def lock(self):
         self.desk.call({"op": "lock"})

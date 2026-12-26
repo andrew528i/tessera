@@ -81,7 +81,9 @@ fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> 
         Command::Cards { token } => send(output, call::<Vec<PageCardView>>(socket, &Request::PageCards { token })),
         Command::Used { token, id } => send(output, call::<()>(socket, &Request::PageUsed { token, id })),
         Command::SaveCheck { token, origin, save } => send(output, call::<PageSaveMatch>(socket, &Request::PageSaveCheck { token, origin, save })),
-        Command::Save { token, origin, save, update, as_new } => send(output, call::<PageSaved>(socket, &Request::PageSave { token, origin, save, update, as_new })),
+        Command::Save { token, origin, save, update, as_new, unless_known } => {
+            send(output, call::<PageSaved>(socket, &Request::PageSave { token, origin, save, update, as_new, unless_known }))
+        }
         Command::Unsave { token, id } => send(output, call::<()>(socket, &Request::PageUnsave { token, id })),
         Command::Editable { token, id } => send(output, call::<PageEditView>(socket, &Request::PageEditable { token, id })),
         Command::Edit { token, id, changes } => send(output, call::<PageEdited>(socket, &Request::PageEdit { token, id, changes })),

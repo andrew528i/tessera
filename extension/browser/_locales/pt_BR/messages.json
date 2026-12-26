@@ -194,10 +194,16 @@
     "message": "Abra o Tessera uma vez neste computador e volte aqui. Se nada mudar, o guia ajuda."
   },
   "notRunningTitle": {
-    "message": "O daemon Tessera não está em execução"
+    "message": "O Tessera não está aberto"
   },
-  "notRunningBody": {
-    "message": "Inicie o daemon Tessera neste computador como o guia descreve e abra isto de novo."
+  "notRunningBodyWindows": {
+    "message": "Abra o Tessera pelo menu Iniciar e volte aqui."
+  },
+  "notRunningBodyMac": {
+    "message": "Abra o Tessera pela pasta Aplicativos e volte aqui."
+  },
+  "notRunningBodyLinux": {
+    "message": "Abra o Tessera pelo menu de programas e volte aqui. Se nada mudar, reinicie o computador."
   },
   "noVaultTitle": {
     "message": "O Tessera ainda não está configurado"

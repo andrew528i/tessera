@@ -111,7 +111,7 @@ For development, or until the extension is in their store:
 
 - No menu under a field: no saved login matches this site, the window is private and the browser keeps extensions out of private windows, or (for cards) the page is not https. Open the Tessera button to see which.
 - "Tessera can't be reached": open Tessera Desktop once on this computer, it connects the browser. The browser needs no restart.
-- "The Tessera daemon is not running": start the daemon (`services.tessera` on NixOS).
+- "Tessera is not running": open Tessera, on Windows from the Start menu, on macOS from Applications, on Linux from the program menu. On Linux its background part is a service of the system: if the message stays, restart the computer, or start the service yourself (`services.tessera` on NixOS, `tessera` elsewhere).
 - "Tessera needs an update": the daemon is older than the extension.
 - A page that keeps changing without end gets no menu until the next click; the daemon notes that, without the site.
 - The daemon logs failed browser requests (without sites or values) to its journal: `journalctl -u tessera`.

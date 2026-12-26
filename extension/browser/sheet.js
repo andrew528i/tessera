@@ -92,7 +92,7 @@ function waitForUnlock() {
     node("unlock").focus();
     report();
   }
-  setTimeout(load, UNLOCK_POLL_MILLIS);
+  setTimeout(() => whenSeen(load), UNLOCK_POLL_MILLIS);
 }
 
 function drawPasskeys(passkeys, site) {

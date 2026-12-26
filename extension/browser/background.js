@@ -14,6 +14,7 @@ const PROMPT_MILLIS = 2 * 60 * 1000;
 const QUESTIONS = new Set(["save", "either", "update", "locked"]);
 const AWAY_MILLIS = 8000;
 const AWAY_POLL_MILLIS = 500;
+const AWAY = new Set(["not_running", "failed"]);
 const OLDER = new Set(["invalid", "outdated"]);
 const FOLLOW_MILLIS = 20 * 1000;
 const HELD_MILLIS = 30 * 1000;
@@ -31,6 +32,9 @@ async function keep(name, tabId, value) {
     await extension.storage.session.remove(key);
   } else {
     await extension.storage.session.set({ [key]: value });
+    if (!(await extension.tabs.get(tabId).catch(() => null))) {
+      await extension.storage.session.remove(key);
+    }
   }
 }
 
@@ -106,7 +110,7 @@ async function inline({ form, opened, signature }, sender) {
   }
   const roles = judged.ok.roles;
   if (roles.includes("username") || judged.ok.sign_ups.length) {
-    await forgetName(tabId, opened);
+    inTurn(tabId, () => forgetName(tabId, opened));
   }
   const wantsLogin = roles.some((role) => LOGIN_ROLES.has(role));
   const wantsCard = secureOrigin(origin) && roles.some(cardRole);
@@ -218,6 +222,24 @@ async function fillGenerated(tabId, origin, password, opened) {
   return "filled";
 }
 
+async function fillAgain(tabId, origin, login, frameId, started) {
+  const filled = await inFrame(tabId, frameId, "describe");
+  if (filled?.origin !== origin) {
+    return;
+  }
+  for (const deadline = Date.now() + LATE_MILLIS; Date.now() < deadline; ) {
+    await pause(LATE_POLL_MILLIS);
+    const page = await inFrame(tabId, frameId, "describe");
+    if (page?.signature !== filled.signature || Math.max(page.typed, page.acted) > started) {
+      return;
+    }
+    if (page.open.some((open, index) => open && filled.filled[index])) {
+      await fillTab(tabId, origin, login, { opened: filled.opened, frameId });
+      return;
+    }
+  }
+}
+
 async function sameSite(origin, previous) {
   const judged = await ask({ op: "judge", origin, form: { fields: [] }, previous });
   return Boolean(judged.ok?.continues);
@@ -236,10 +258,14 @@ async function neverFor(origin) {
   return never.includes(new URL(origin).host);
 }
 
+function stillAsked(tabId, id) {
+  return extension.tabs.sendMessage(tabId, { op: "prompt-open", id }, { frameId: 0 }).then((open) => open === true, () => false);
+}
+
 async function announce(tabId, origin, value, answers = null) {
   const shown = { failed: false, ...value, answers, id: crypto.randomUUID(), origin, host: new URL(origin).host, at: Date.now() };
   const open = await session("prompt", tabId);
-  if (open && open.id !== answers && QUESTIONS.has(open.kind) && !QUESTIONS.has(shown.kind) && Date.now() - (open.again ?? open.at) < PROMPT_MILLIS) {
+  if (open && open.id !== answers && QUESTIONS.has(open.kind) && !QUESTIONS.has(shown.kind) && (Date.now() - (open.again ?? open.at) < PROMPT_MILLIS || (await stillAsked(tabId, open.id)))) {
     showPrompt(tabId, shown);
     return;
   }
@@ -251,7 +277,12 @@ async function announce(tabId, origin, value, answers = null) {
 function forgetLater(tabId, id) {
   setTimeout(async () => {
     const kept = await session("prompt", tabId);
-    if (kept?.id === id && Date.now() - (kept.again ?? kept.at) >= PROMPT_MILLIS) {
+    if (kept?.id !== id || Date.now() - (kept.again ?? kept.at) < PROMPT_MILLIS) {
+      return;
+    }
+    if (await stillAsked(tabId, id)) {
+      forgetLater(tabId, id);
+    } else {
       await keep("prompt", tabId, null);
     }
   }, PROMPT_MILLIS);
@@ -281,7 +312,7 @@ function submitted(message, sender) {
 async function askPatiently(request) {
   const until = Date.now() + AWAY_MILLIS;
   let reply = await ask(request);
-  while (reply.error === "not_running" && Date.now() < until) {
+  while (AWAY.has(reply.error) && Date.now() < until) {
     await pause(AWAY_POLL_MILLIS);
     reply = await ask(request);
   }
@@ -337,6 +368,11 @@ async function judgeHeld(tabId, wanted) {
   return null;
 }
 
+function differing(found, save) {
+  const username = save.username ?? "";
+  return { kind: save.signup && !username ? "either" : "update", entry: found.entry, title: found.title, username: found.username || username, save };
+}
+
 async function decide(tabId, origin, save, { known = null, answers = null } = {}) {
   const username = save.username ?? "";
   const checked = await askPatiently({ op: "save_check", origin, save });
@@ -353,7 +389,7 @@ async function decide(tabId, origin, save, { known = null, answers = null } = {}
     return;
   }
   if (found.entry && !found.same) {
-    await announce(tabId, origin, { kind: save.signup && !username ? "either" : "update", entry: found.entry, title: found.title, username: found.username || username, save }, answers);
+    await announce(tabId, origin, differing(found, save), answers);
   } else if (save.signup) {
     await withdraw(tabId, username);
     await store(tabId, origin, { kind: "save", username, save, id: answers });
@@ -364,18 +400,30 @@ async function decide(tabId, origin, save, { known = null, answers = null } = {}
   }
 }
 
-async function store(tabId, origin, question, update) {
+async function put(request) {
+  const reply = await ask(request);
+  const { unless_known: guarded, ...plain } = request;
+  return guarded && OLDER.has(reply.error) ? ask(plain) : reply;
+}
+
+async function store(tabId, origin, question, update, again = false) {
   const { save, username } = question;
-  const found = update || question.asNew ? null : (await ask({ op: "save_check", origin, save })).ok;
+  const checked = update || question.asNew ? {} : await ask({ op: "save_check", origin, save });
+  const found = checked.ok;
   if (found?.entry && found.same && (found.username || !username)) {
     await settleQuestion(tabId, question.id);
     return;
   }
   if (found?.entry && !found.same) {
-    await announce(tabId, origin, { kind: "update", entry: found.entry, title: found.title, username: found.username || username, save }, question.id);
+    await announce(tabId, origin, differing(found, save), question.id);
     return;
   }
-  const reply = await ask({ op: "save", origin, save, ...(update ? { update } : found?.entry ? {} : { as_new: true }) });
+  const how = update ? { update } : question.asNew ? { as_new: true } : found?.entry ? {} : { as_new: true, unless_known: true };
+  const reply = checked.error ? checked : await put({ op: "save", origin, save, ...how });
+  if (reply.error === "changed_meanwhile" && how.unless_known && !again) {
+    await store(tabId, origin, question, update, true);
+    return;
+  }
   const say = (value) => announce(tabId, origin, value, question.id ?? null);
   if (reply.error === "locked") {
     await say({ kind: "locked", username, save, next: { question, update } });
@@ -534,6 +582,7 @@ async function choose(message, sender) {
       fillLateFields(tabId, target, chosen, writes, started).catch(() => {});
     } else {
       await remember(tabId, target.origin, chosen, outcome === "partly");
+      fillAgain(tabId, target.origin, chosen, target.frameId, started).catch(() => {});
     }
     await close(tabId, menu.token, true);
     return { ok: true };
@@ -799,6 +848,7 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
       case "filled":
         if (fromPopup(sender) && Number.isInteger(message.tabId) && message.login) {
           ask({ op: "used", id: message.login.id });
+          fillAgain(message.tabId, message.origin, message.login, 0, Date.now()).catch(() => {});
           return remember(message.tabId, message.origin, message.login, Boolean(message.partial)).then(() => null);
         }
         return null;

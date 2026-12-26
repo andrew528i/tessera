@@ -691,9 +691,13 @@
     }
     setTimeout(() => state.notice === showing && runtime.sendMessage({ op: "prompt-seen", id: message.id }).catch(() => {}), SEEN_MILLIS);
     if (message.prompt === "locked") {
+      const quiet = Date.now() + LOCKED_MILLIS;
       const poll = setInterval(() => {
         if (state.notice !== showing) {
           clearInterval(poll);
+          return;
+        }
+        if (document.hidden && Date.now() > quiet) {
           return;
         }
         runtime.sendMessage({ op: "prompt-retry", id: message.id }).then((reply) => reply?.done && state.notice === showing && closeNotice(), () => {});
@@ -862,6 +866,7 @@
     if (target === host || event.composedPath().includes(host)) {
       return;
     }
+    globalThis.tesseraActed = Date.now();
     wake();
     listenAround(target);
     activated(target);
@@ -887,6 +892,7 @@
     if (!event.isTrusted) {
       return;
     }
+    globalThis.tesseraActed = Date.now();
     wake();
     if (event.key === "Tab") {
       listenAround(event.composedPath()[0]);
@@ -1126,6 +1132,8 @@
       codeFilled(message);
     } else if (message?.op === "prompt" && typeof message.id === "string") {
       prompted(message);
+    } else if (message?.op === "prompt-open") {
+      reply(Boolean(state.notice) && state.noticeId === message.id);
     } else if (message?.op === "prompt-gone") {
       if (state.notice && state.noticeId === message.id) {
         closeNotice();

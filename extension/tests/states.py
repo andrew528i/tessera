@@ -82,6 +82,8 @@ def main():
         walk.click("username")
         view = walk.seen()
         walk.check("a page open while the daemon stops says so on a click", view and view["state"] == "not_running", view)
+        words = b().system("return document.querySelector('tessera-inline').openOrClosedShadowRoot.querySelector('iframe').contentDocument.getElementById('state').textContent;") if walk.arguments.browser == "firefox" else None
+        walk.check("it tells what to do on this system", words is None or english("notRunningBodyLinux") in words and "daemon" not in words, words)
         b().open(LOGIN)
         walk.click("username")
         view = walk.seen()
@@ -94,6 +96,45 @@ def main():
         walk.unlock()
         view = walk.seen(lambda view: view["rows"])
         walk.check("and lists the logins after unlocking", view and view["rows"] == ["Main login"], view)
+
+    def shrinking():
+        prepare()
+        for number in range(6):
+            walk.login(f"Row {number}", f"row{number}@example.com", "states-Row-1", SITE)
+        b().open(LOGIN)
+        walk.click("username")
+        walk.seen(lambda view: len(view["rows"]) == 7)
+        time.sleep(0.5)
+        tall = b().menu()["height"]
+        walk.stop_daemon()
+        walk.seen(lambda view: view["state"] == "not_running")
+        time.sleep(0.5)
+        after = b().menu()["height"]
+        b().key("Escape")
+        b().open(LOGIN)
+        walk.click("username")
+        walk.seen(lambda view: view["state"] == "not_running")
+        time.sleep(0.5)
+        fresh = b().menu()["height"]
+        walk.shot("shrunk")
+        walk.check("a message after a long list is as high as the same message alone", abs(after - fresh) < 2 and fresh < tall, (tall, after, fresh))
+        walk.start_daemon()
+        walk.unlock()
+
+    def out_of_sight():
+        prepare()
+        asked = []
+        b().open(LOGIN)
+        walk.click("username")
+        walk.seen(lambda view: view["rows"])
+        with walk.between(lambda op, when: asked.append(op) if when == "asked" else None):
+            b().elsewhere(20)
+            hidden = len(asked)
+            added = walk.login("Second login", "second@example.com", "states-Second-1", SITE)
+            view = walk.seen(lambda view: len(view["rows"]) == 2, 6)
+        walk.check("a menu left open in a hidden tab asks for nothing", hidden <= 3, asked)
+        walk.check("and goes on once it is seen again", view, b().view())
+        walk.desk.call({"op": "trash", "id": added})
 
     def helper_missing():
         prepare()
@@ -169,7 +210,7 @@ def main():
         time.sleep(2)
         walk.check("removing Tessera gives Firefox its setting back", inside(setting) is True)
 
-    walk.run([("unlocked later", unlocked_later), ("locked other fields", locked_other_fields), ("nothing saved", nothing_saved), ("stopped", stopped), ("helper missing", helper_missing), ("asleep", asleep), ("unpaired", unpaired), ("alone", alone)])
+    walk.run([("unlocked later", unlocked_later), ("locked other fields", locked_other_fields), ("nothing saved", nothing_saved), ("stopped", stopped), ("shrinking", shrinking), ("out of sight", out_of_sight), ("helper missing", helper_missing), ("asleep", asleep), ("unpaired", unpaired), ("alone", alone)])
 
 
 if __name__ == "__main__":

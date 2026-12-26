@@ -58,6 +58,7 @@
     if (!event.isTrusted) {
       return;
     }
+    globalThis.tesseraActed = Date.now();
     state.pointed = performance.now();
     if (state.field && event.composedPath()[0] === state.field && !state.open) {
       ask(true);
@@ -96,6 +97,9 @@
   addEventListener("focusout", departed, heard);
 
   addEventListener("keydown", (event) => {
+    if (event.isTrusted) {
+      globalThis.tesseraActed = Date.now();
+    }
     if (!event.isTrusted || !state.field || event.composedPath()[0] !== state.field || event.ctrlKey || event.metaKey || event.shiftKey) {
       return;
     }

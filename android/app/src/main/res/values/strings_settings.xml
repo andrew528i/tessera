@@ -299,7 +299,16 @@
     <string name="activity_undo">Undo</string>
     <string name="activity_undone">Undone</string>
     <string name="activity_undo_title">Undo the import?</string>
-    <string name="activity_undo_text">%1$d entries will move to the trash, %2$d of them were edited after the import. They can be restored for 30 days</string>
+    <plurals name="activity_undo_text">
+        <item quantity="one">%1$d entry will move to the trash. It can be restored for 30 days.</item>
+        <item quantity="other">%1$d entries will move to the trash. They can be restored for 30 days.</item>
+    </plurals>
+    <string name="activity_undo_edited_only">It was edited after the import.</string>
+    <plurals name="activity_undo_edited">
+        <item quantity="one">%1$d of them was edited after the import.</item>
+        <item quantity="other">%1$d of them were edited after the import.</item>
+    </plurals>
+    <string name="activity_undo_left">Nothing from this import is left to undo.</string>
     <string name="activity_undo_wait">Checking what will move to the trash...</string>
     <string name="bring_title">Bring your passwords</string>
     <plurals name="import_count_logins">
@@ -357,9 +366,12 @@
     <string name="import_updated">updated %1$d</string>
     <string name="import_skipped_user">%1$d skipped by you</string>
     <string name="import_recycle_left">%1$d left in the recycle bin</string>
-    <string name="activity_undo_restored">%1$d replaced entries will go back to their previous version</string>
-    <string name="activity_undo_group">The group %1$s that the import created will be removed, restoring its entries brings it back</string>
-    <string name="activity_undo_groups">The groups %1$s that the import created will be removed, restoring their entries brings them back</string>
+    <plurals name="activity_undo_restored">
+        <item quantity="one">%1$d entry will go back to its previous version.</item>
+        <item quantity="other">%1$d entries will go back to their previous version.</item>
+    </plurals>
+    <string name="activity_undo_group">The group %1$s that the import created will be removed, restoring its entries brings it back.</string>
+    <string name="activity_undo_groups">The groups %1$s that the import created will be removed, restoring their entries brings them back.</string>
     <string name="log_share">Share journal</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Pick a Bitwarden export</string>

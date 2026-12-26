@@ -323,7 +323,20 @@
     <string name="activity_undo">Cofnij</string>
     <string name="activity_undone">Cofnięto</string>
     <string name="activity_undo_title">Cofnąć import?</string>
-    <string name="activity_undo_text">%1$d wpisów trafi do kosza, z czego %2$d zmieniono po imporcie. Można je przywrócić przez 30 dni</string>
+    <plurals name="activity_undo_text">
+        <item quantity="one">%1$d wpis trafi do kosza. Można go przywrócić przez 30 dni.</item>
+        <item quantity="few">%1$d wpisy trafią do kosza. Można je przywrócić przez 30 dni.</item>
+        <item quantity="many">%1$d wpisów trafi do kosza. Można je przywrócić przez 30 dni.</item>
+        <item quantity="other">%1$d wpisu trafi do kosza. Można je przywrócić przez 30 dni.</item>
+    </plurals>
+    <string name="activity_undo_edited_only">Był edytowany po imporcie.</string>
+    <plurals name="activity_undo_edited">
+        <item quantity="one">%1$d z nich był edytowany po imporcie.</item>
+        <item quantity="few">%1$d z nich były edytowane po imporcie.</item>
+        <item quantity="many">%1$d z nich było edytowanych po imporcie.</item>
+        <item quantity="other">%1$d z nich było edytowane po imporcie.</item>
+    </plurals>
+    <string name="activity_undo_left">Z tego importu nie zostało nic do cofnięcia.</string>
     <string name="activity_undo_wait">Sprawdzanie, co trafi do kosza...</string>
     <string name="bring_title">Przenieś swoje hasła</string>
     <plurals name="import_count_logins">
@@ -385,9 +398,14 @@
     <string name="import_updated">zaktualizowano %1$d</string>
     <string name="import_skipped_user">pominięto %1$d</string>
     <string name="import_recycle_left">pozostawiono w koszu %1$d</string>
-    <string name="activity_undo_restored">zastąpione wpisy (%1$d) wrócą do poprzedniej wersji</string>
-    <string name="activity_undo_group">Grupa %1$s utworzona przez import zostanie usunięta, przywrócenie jej wpisów przywróci ją</string>
-    <string name="activity_undo_groups">Grupy %1$s utworzone przez import zostaną usunięte, przywrócenie ich wpisów przywróci je</string>
+    <plurals name="activity_undo_restored">
+        <item quantity="one">%1$d wpis wróci do poprzedniej wersji.</item>
+        <item quantity="few">%1$d wpisy wrócą do poprzedniej wersji.</item>
+        <item quantity="many">%1$d wpisów wróci do poprzedniej wersji.</item>
+        <item quantity="other">%1$d wpisu wróci do poprzedniej wersji.</item>
+    </plurals>
+    <string name="activity_undo_group">Grupa %1$s utworzona przez import zostanie usunięta, przywrócenie jej wpisów przywróci ją.</string>
+    <string name="activity_undo_groups">Grupy %1$s utworzone przez import zostaną usunięte, przywrócenie ich wpisów przywróci je.</string>
     <string name="log_share">Udostępnij dziennik</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Wybierz eksport Bitwarden</string>

@@ -311,7 +311,18 @@
     <string name="activity_undo">Annuler</string>
     <string name="activity_undone">Annulé</string>
     <string name="activity_undo_title">Annuler l’importation ?</string>
-    <string name="activity_undo_text">%1$d entrées seront déplacées dans la corbeille, dont %2$d modifiées après l’importation. Elles peuvent être restaurées pendant 30 jours</string>
+    <plurals name="activity_undo_text">
+        <item quantity="one">%1$d entrée sera déplacée vers la corbeille. Elle pourra être restaurée pendant 30 jours.</item>
+        <item quantity="other">%1$d entrées seront déplacées vers la corbeille. Elles pourront être restaurées pendant 30 jours.</item>
+        <item quantity="many">%1$d entrées seront déplacées vers la corbeille. Elles pourront être restaurées pendant 30 jours.</item>
+    </plurals>
+    <string name="activity_undo_edited_only">Elle a été modifiée après l’importation.</string>
+    <plurals name="activity_undo_edited">
+        <item quantity="one">%1$d d’entre elles a été modifiée après l’importation.</item>
+        <item quantity="other">%1$d d’entre elles ont été modifiées après l’importation.</item>
+        <item quantity="many">%1$d d’entre elles ont été modifiées après l’importation.</item>
+    </plurals>
+    <string name="activity_undo_left">Il ne reste rien à annuler dans cette importation.</string>
     <string name="activity_undo_wait">Vérification de ce qui ira dans la corbeille...</string>
     <string name="bring_title">Apportez vos mots de passe</string>
     <plurals name="import_count_logins">
@@ -369,9 +380,13 @@
     <string name="import_updated">mises à jour %1$d</string>
     <string name="import_skipped_user">%1$d ignorées par vous</string>
     <string name="import_recycle_left">%1$d laissées dans la corbeille</string>
-    <string name="activity_undo_restored">%1$d entrées remplacées reviendront à leur version précédente</string>
-    <string name="activity_undo_group">Le groupe %1$s créé par l\'importation sera supprimé ; restaurer ses entrées le fait revenir</string>
-    <string name="activity_undo_groups">Les groupes %1$s créés par l\'importation seront supprimés ; restaurer leurs entrées les fait revenir</string>
+    <plurals name="activity_undo_restored">
+        <item quantity="one">%1$d entrée reviendra à sa version précédente.</item>
+        <item quantity="other">%1$d entrées reviendront à leur version précédente.</item>
+        <item quantity="many">%1$d entrées reviendront à leur version précédente.</item>
+    </plurals>
+    <string name="activity_undo_group">Le groupe %1$s créé par l\'importation sera supprimé ; restaurer ses entrées le fait revenir.</string>
+    <string name="activity_undo_groups">Les groupes %1$s créés par l\'importation seront supprimés ; restaurer leurs entrées les fait revenir.</string>
     <string name="log_share">Partager le journal</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Choisissez un export Bitwarden</string>

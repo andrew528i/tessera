@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -272,14 +273,23 @@ fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: 
                             else -> stringResource(R.string.activity_undo_inbox_none)
                         }
                     } else {
-                        val base = stringResource(R.string.activity_undo_text, shownPreview.entries.toInt(), shownPreview.edited.toInt())
-                        val restored = if (shownPreview.restored > 0u) "\n" + stringResource(R.string.activity_undo_restored, shownPreview.restored.toInt()) else ""
-                        val groups = when (shownPreview.groups.size) {
-                            0 -> ""
-                            1 -> "\n" + stringResource(R.string.activity_undo_group, shownPreview.groups.first())
-                            else -> "\n" + stringResource(R.string.activity_undo_groups, shownPreview.groups.joinToString(", "))
-                        }
-                        base + restored + groups
+                        val entries = shownPreview.entries.toInt()
+                        val edited = shownPreview.edited.toInt()
+                        val restored = shownPreview.restored.toInt()
+                        listOfNotNull(
+                            if (entries > 0) pluralStringResource(R.plurals.activity_undo_text, entries, entries) else null,
+                            when {
+                                edited == 0 -> null
+                                entries == 1 -> stringResource(R.string.activity_undo_edited_only)
+                                else -> pluralStringResource(R.plurals.activity_undo_edited, edited, edited)
+                            },
+                            if (restored > 0) pluralStringResource(R.plurals.activity_undo_restored, restored, restored) else null,
+                            when (shownPreview.groups.size) {
+                                0 -> null
+                                1 -> stringResource(R.string.activity_undo_group, shownPreview.groups.first())
+                                else -> stringResource(R.string.activity_undo_groups, shownPreview.groups.joinToString(", "))
+                            },
+                        ).joinToString("\n").ifEmpty { stringResource(R.string.activity_undo_left) }
                     }
                     Text(
                         text,

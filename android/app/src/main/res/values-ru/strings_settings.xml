@@ -323,7 +323,20 @@
     <string name="activity_undo">Отменить</string>
     <string name="activity_undone">Отменено</string>
     <string name="activity_undo_title">Отменить импорт?</string>
-    <string name="activity_undo_text">%1$d записей переместятся в корзину, %2$d из них изменены после импорта. Их можно восстановить в течение 30 дней</string>
+    <plurals name="activity_undo_text">
+        <item quantity="one">%1$d запись переместится в корзину. Записи можно восстановить в течение 30 дней.</item>
+        <item quantity="few">%1$d записи переместятся в корзину. Их можно восстановить в течение 30 дней.</item>
+        <item quantity="many">%1$d записей переместятся в корзину. Их можно восстановить в течение 30 дней.</item>
+        <item quantity="other">%1$d записи переместятся в корзину. Их можно восстановить в течение 30 дней.</item>
+    </plurals>
+    <string name="activity_undo_edited_only">Она изменялась после импорта.</string>
+    <plurals name="activity_undo_edited">
+        <item quantity="one">%1$d из них изменялась после импорта.</item>
+        <item quantity="few">%1$d из них изменялись после импорта.</item>
+        <item quantity="many">%1$d из них изменялись после импорта.</item>
+        <item quantity="other">%1$d из них изменялись после импорта.</item>
+    </plurals>
+    <string name="activity_undo_left">В этом импорте не осталось ничего, что можно отменить.</string>
     <string name="activity_undo_wait">Проверяем, что перейдёт в корзину...</string>
     <string name="bring_title">Перенесите свои пароли</string>
     <plurals name="import_count_logins">
@@ -393,9 +406,14 @@
     <string name="import_updated">обновлено %1$d</string>
     <string name="import_skipped_user">%1$d пропущено вами</string>
     <string name="import_recycle_left">%1$d оставлено в корзине</string>
-    <string name="activity_undo_restored">%1$d заменённых записей вернутся к предыдущей версии</string>
-    <string name="activity_undo_group">Группа %1$s, созданная импортом, будет удалена, восстановление её записей вернёт её</string>
-    <string name="activity_undo_groups">Группы %1$s, созданные импортом, будут удалены, восстановление их записей вернёт их</string>
+    <plurals name="activity_undo_restored">
+        <item quantity="one">%1$d запись вернётся к предыдущей версии.</item>
+        <item quantity="few">%1$d записи вернутся к предыдущей версии.</item>
+        <item quantity="many">%1$d записей вернутся к предыдущей версии.</item>
+        <item quantity="other">%1$d записи вернутся к предыдущей версии.</item>
+    </plurals>
+    <string name="activity_undo_group">Группа %1$s, созданная импортом, будет удалена, восстановление её записей вернёт её.</string>
+    <string name="activity_undo_groups">Группы %1$s, созданные импортом, будут удалены, восстановление их записей вернёт их.</string>
     <string name="log_share">Поделиться журналом</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Выберите экспорт Bitwarden</string>
